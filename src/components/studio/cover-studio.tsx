@@ -1,0 +1,456 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { ArrowLeft, Check, Copy, Download, ImagePlus, Layers, Pipette, Trash2, Upload } from "lucide-react";
+import { brand } from "@/lib/brand";
+import { useStudio, presetFromJson, presetToJson } from "@/lib/studio/store";
+import { templateList, palettes } from "@/lib/studio/defaults";
+import { fontList } from "@/lib/studio/fonts";
+import { sceneList, scenes } from "@/lib/studio/sizes";
+import { buildBasePrompt, styleOptions } from "@/lib/studio/prompt";
+import { dominantColor, imageTone, renderCover, type BaseTransform } from "@/lib/studio/render";
+import { download, ensureFonts, exportBatch, exportCover, layoutWithCanvas } from "@/lib/studio/export";
+import type { LayoutInput, Tone } from "@/lib/studio/model";
+
+interface LoadedImage {
+  img: HTMLImageElement;
+  tone: Tone;
+  name: string;
+}
+
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("图片读取失败"));
+    img.src = src;
+  });
+}
+
+function readFile(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result));
+    r.onerror = () => reject(r.error);
+    r.readAsDataURL(file);
+  });
+}
+
+/** Downscale a logo so it fits in localStorage. */
+async function shrinkLogo(dataUrl: string): Promise<string> {
+  const img = await loadImage(dataUrl);
+  const s = Math.min(1, 256 / Math.max(img.width, img.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(img.width * s);
+  c.height = Math.round(img.height * s);
+  c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL("image/png");
+}
+
+function useCopy() {
+  const [copied, setCopied] = useState(false);
+  const copy = useCallback(async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1600);
+    } catch {
+      setCopied(false);
+    }
+  }, []);
+  return { copied, copy };
+}
+
+export function CoverStudio() {
+  const s = useStudio();
+  const [hydrated, setHydrated] = useState(false);
+  const [base, setBase] = useState<LoadedImage | null>(null);
+  const [logoImg, setLogoImg] = useState<HTMLImageElement | null>(null);
+  const [transform, setTransform] = useState<BaseTransform>({ scale: 1, offsetX: 0, offsetY: 0 });
+  const [overflow, setOverflow] = useState(false);
+  const [showSafe, setShowSafe] = useState(true);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [batch, setBatch] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const squareRef = useRef<HTMLCanvasElement>(null);
+  const renderId = useRef(0);
+  const promptCopy = useCopy();
+
+  useEffect(() => setHydrated(true), []);
+
+  const spec = scenes[s.scene];
+  const template = templateList.find((t) => t.id === s.template)!;
+  const input: LayoutInput = useMemo(
+    () => ({ scene: s.scene, template: s.template, content: s.content, preset: s.preset, hasImage: !!base, imageTone: base?.tone ?? "light" }),
+    [s.scene, s.template, s.content, s.preset, base],
+  );
+  const assets = useMemo(() => ({ base: base?.img, logo: logoImg ?? undefined, transform }), [base, logoImg, transform]);
+  const basePrompt = useMemo(
+    () => buildBasePrompt({ scene: s.scene, template: s.template, style: s.style, subject: s.subject }),
+    [s.scene, s.template, s.style, s.subject],
+  );
+  const batchTitles = batch.split(/\r?\n/).map((t) => t.trim()).filter(Boolean);
+
+  // Logo lives in the preset as a data URL; decode it for drawing.
+  useEffect(() => {
+    if (!s.preset.logo) return setLogoImg(null);
+    let alive = true;
+    loadImage(s.preset.logo).then((img) => alive && setLogoImg(img)).catch(() => alive && setLogoImg(null));
+    return () => {
+      alive = false;
+    };
+  }, [s.preset.logo]);
+
+  // Render preview: load glyphs first, then lay out with real metrics.
+  useEffect(() => {
+    if (!hydrated) return;
+    const id = ++renderId.current;
+    (async () => {
+      await ensureFonts(input.preset, Object.values(input.content));
+      if (id !== renderId.current || !canvasRef.current) return;
+      const layout = layoutWithCanvas(input);
+      renderCover(canvasRef.current, layout, assets);
+      setOverflow(layout.overflow);
+      const sq = squareRef.current;
+      if (sq && spec.safe) {
+        sq.width = spec.safe.w;
+        sq.height = spec.safe.h;
+        sq.getContext("2d")!.drawImage(canvasRef.current, spec.safe.x, spec.safe.y, spec.safe.w, spec.safe.h, 0, 0, spec.safe.w, spec.safe.h);
+      }
+    })();
+  }, [hydrated, input, assets, spec]);
+
+  async function onBaseFile(file: File | undefined | null) {
+    if (!file || !file.type.startsWith("image/")) return;
+    try {
+      const img = await loadImage(await readFile(file));
+      setBase({ img, tone: imageTone(img), name: file.name || "粘贴的图片" });
+      setTransform({ scale: 1, offsetX: 0, offsetY: 0 });
+      setError(null);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  // Paste an image anywhere on the page.
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const file = [...(e.clipboardData?.files ?? [])].find((f) => f.type.startsWith("image/"));
+      if (file) {
+        e.preventDefault();
+        void onBaseFile(file);
+      }
+    };
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, []);
+
+  async function onLogoFile(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    s.setPreset({ logo: await shrinkLogo(await readFile(file)) });
+  }
+
+  async function onPresetImport(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      s.replacePreset(presetFromJson(await file.text()));
+      setError(null);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
+
+  async function run(label: string, fn: () => Promise<void>) {
+    setBusy(label);
+    setError(null);
+    try {
+      await fn();
+    } catch (e) {
+      setError((e as Error).message || "导出失败");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const pct = (v: number, total: number) => `${(v / total) * 100}%`;
+
+  return (
+    <div className="studio">
+      <header className="studio-top">
+        <a className="studio-back" href="/" aria-label="返回画风库">
+          <ArrowLeft />
+          <img src={brand.mark} alt="" width={28} height={28} />
+          <span>FOLIO</span>
+        </a>
+        <strong className="studio-name">封面工坊</strong>
+        <span className="studio-tagline">AI 只画底图，标题交给排版。字不会错，随时能改。</span>
+      </header>
+
+      <div className="studio-body">
+        <aside className="studio-panel" aria-label="封面设置">
+          <section>
+            <h2>1 · 用在哪</h2>
+            <div className="studio-seg">
+              {sceneList.map((sc) => (
+                <button key={sc.id} aria-pressed={s.scene === sc.id} className={s.scene === sc.id ? "is-on" : ""} onClick={() => s.setScene(sc.id)}>
+                  <strong>{sc.short}</strong>
+                  <small>{sc.ratioLabel}</small>
+                </button>
+              ))}
+            </div>
+            <p className="studio-note">{spec.note}</p>
+          </section>
+
+          <section>
+            <h2>2 · 选模板</h2>
+            <div className="studio-templates">
+              {templateList.map((t) => (
+                <button
+                  key={t.id}
+                  aria-pressed={s.template === t.id}
+                  className={s.template === t.id ? "is-on" : ""}
+                  onClick={() => {
+                    s.setTemplate(t.id);
+                    s.setPreset({ titleFont: t.titleFont });
+                  }}
+                >
+                  <strong>{t.name}</strong>
+                  <span>{t.summary}</span>
+                  <em>{t.needsImage === "no" ? "不用底图" : t.needsImage === "yes" ? "需要底图" : "底图可选"}</em>
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <section>
+            <h2>3 · 写文字</h2>
+            <label className="studio-field">
+              主标题
+              <textarea rows={2} value={s.content.title} maxLength={60} onChange={(e) => s.setContent({ title: e.target.value })} />
+              <small>想手动换行就按回车。</small>
+            </label>
+            <label className="studio-field">
+              {s.template === "notes" ? "要点（每行一条，最多 3 条）" : "副标题"}
+              <textarea rows={s.template === "notes" ? 3 : 2} value={s.content.subtitle} maxLength={160} onChange={(e) => s.setContent({ subtitle: e.target.value })} />
+            </label>
+            <div className="studio-row">
+              <label className="studio-field">
+                栏目 / 标签
+                <input value={s.content.tag} maxLength={16} onChange={(e) => s.setContent({ tag: e.target.value })} />
+              </label>
+              <label className="studio-field studio-narrow">
+                期数
+                <input value={s.content.issue} maxLength={6} onChange={(e) => s.setContent({ issue: e.target.value })} />
+              </label>
+            </div>
+          </section>
+
+          <section>
+            <h2>4 · 底图</h2>
+            <p className="studio-note">先复制提示词去即梦、豆包或 GPT 生成，再把图拖进来（也可以直接粘贴）。</p>
+            <div className="studio-chips" role="radiogroup" aria-label="底图风格">
+              {styleOptions.map((o) => (
+                <button key={o.id} role="radio" aria-checked={s.style === o.id} className={s.style === o.id ? "is-on" : ""} onClick={() => s.setStyle(o.id)}>
+                  {o.name}
+                </button>
+              ))}
+            </div>
+            <label className="studio-field">
+              画面主题
+              <input value={s.subject} placeholder="例如：一杯水里漂着几块冰" maxLength={80} onChange={(e) => s.setSubject(e.target.value)} />
+            </label>
+            <div className="studio-prompt">
+              <pre tabIndex={0}>{basePrompt.prompt}</pre>
+              <div className="studio-prompt-foot">
+                <span>
+                  推荐：<strong>{basePrompt.model}</strong>
+                  <small>（{basePrompt.modelNote}；FOLIO 推断，非实测）</small>
+                </span>
+                <button className="studio-btn" onClick={() => void promptCopy.copy(basePrompt.prompt)}>
+                  {promptCopy.copied ? <Check /> : <Copy />}
+                  {promptCopy.copied ? "已复制" : "复制提示词"}
+                </button>
+              </div>
+            </div>
+            <label
+              className="studio-drop"
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                void onBaseFile(e.dataTransfer.files?.[0]);
+              }}
+            >
+              <input type="file" accept="image/*" onChange={(e) => void onBaseFile(e.target.files?.[0])} />
+              <ImagePlus />
+              <span>{base ? `已载入：${base.name}（点击更换）` : "点击、拖入或粘贴底图"}</span>
+            </label>
+            {base && (
+              <div className="studio-sliders">
+                <label>
+                  放大 <input type="range" min={1} max={2.5} step={0.01} value={transform.scale} onChange={(e) => setTransform({ ...transform, scale: +e.target.value })} />
+                </label>
+                <label>
+                  左右 <input type="range" min={-1} max={1} step={0.01} value={transform.offsetX} onChange={(e) => setTransform({ ...transform, offsetX: +e.target.value })} />
+                </label>
+                <label>
+                  上下 <input type="range" min={-1} max={1} step={0.01} value={transform.offsetY} onChange={(e) => setTransform({ ...transform, offsetY: +e.target.value })} />
+                </label>
+                <div className="studio-row">
+                  <button className="studio-btn" onClick={() => s.setPreset({ accent: dominantColor(base.img) })}>
+                    <Pipette />
+                    用底图主色做强调色
+                  </button>
+                  <button className="studio-btn" onClick={() => setBase(null)}>
+                    <Trash2 />
+                    移除底图
+                  </button>
+                </div>
+              </div>
+            )}
+          </section>
+
+          <section>
+            <h2>5 · 我的号</h2>
+            <div className="studio-swatches">
+              {palettes.map((p) => (
+                <button key={p.id} title={p.name} onClick={() => s.setPreset(p.colors)} aria-label={`配色：${p.name}`}>
+                  <i style={{ background: p.colors.paper }} />
+                  <i style={{ background: p.colors.ink }} />
+                  <i style={{ background: p.colors.accent }} />
+                  <span>{p.name}</span>
+                </button>
+              ))}
+            </div>
+            <div className="studio-row studio-colors">
+              {(["paper", "ink", "accent"] as const).map((k) => (
+                <label key={k}>
+                  {{ paper: "底色", ink: "文字", accent: "强调" }[k]}
+                  <input type="color" value={s.preset[k]} onChange={(e) => s.setPreset({ [k]: e.target.value })} />
+                </label>
+              ))}
+            </div>
+            <div className="studio-row">
+              <label className="studio-field">
+                标题字体
+                <select value={s.preset.titleFont} onChange={(e) => s.setPreset({ titleFont: e.target.value as typeof s.preset.titleFont })}>
+                  {fontList.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.label} · {f.note}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="studio-field">
+                正文字体
+                <select value={s.preset.bodyFont} onChange={(e) => s.setPreset({ bodyFont: e.target.value as typeof s.preset.bodyFont })}>
+                  {fontList
+                    .filter((f) => f.id === "sans" || f.id === "serif" || f.id === "xiaowei")
+                    .map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.label}
+                      </option>
+                    ))}
+                </select>
+              </label>
+            </div>
+            <label className="studio-field">
+              署名
+              <input value={s.preset.author} placeholder="例如：公众号 · AI博物志" maxLength={30} onChange={(e) => s.setPreset({ author: e.target.value })} />
+            </label>
+            <div className="studio-row">
+              <label className="studio-btn studio-file">
+                <Upload />
+                {s.preset.logo ? "更换 Logo" : "上传 Logo"}
+                <input type="file" accept="image/*" onChange={(e) => void onLogoFile(e)} />
+              </label>
+              {s.preset.logo && (
+                <button className="studio-btn" onClick={() => s.setPreset({ logo: null })}>
+                  <Trash2 />
+                  去掉 Logo
+                </button>
+              )}
+            </div>
+            <label className="studio-toggle">
+              <input type="checkbox" checked={s.preset.aiLabel} onChange={(e) => s.setPreset({ aiLabel: e.target.checked })} />
+              加“AI 生成”角标（平台要求标注 AI 内容时打开）
+            </label>
+            <div className="studio-row">
+              <button className="studio-btn" onClick={() => download(new Blob([presetToJson(s.preset)], { type: "application/json" }), "FOLIO-我的号.json")}>
+                导出预设
+              </button>
+              <label className="studio-btn studio-file">
+                导入预设
+                <input type="file" accept="application/json,.json" onChange={(e) => void onPresetImport(e)} />
+              </label>
+            </div>
+          </section>
+
+          <section>
+            <h2>6 · 批量出图</h2>
+            <label className="studio-field">
+              一行一个标题，按当前模板和“我的号”一次导出
+              <textarea rows={4} value={batch} placeholder={"第一期标题\n第二期标题\n第三期标题"} onChange={(e) => setBatch(e.target.value)} />
+            </label>
+            <button
+              className="studio-btn"
+              disabled={!batchTitles.length || !!busy}
+              onClick={() => void run("batch", () => exportBatch(input, assets, batchTitles, (n) => setBusy(`batch ${n}/${batchTitles.length}`)))}
+            >
+              <Layers />
+              {busy?.startsWith("batch") ? `正在导出 ${busy.slice(6)}` : `批量导出 ${batchTitles.length || ""} 张（zip）`}
+            </button>
+          </section>
+        </aside>
+
+        <main className="studio-stage" aria-label="封面预览">
+          <div className="studio-stage-bar">
+            <div>
+              <strong>{spec.name}</strong>
+              <span>
+                {spec.width} × {spec.height} px · {template.name}
+              </span>
+            </div>
+            <label className="studio-toggle">
+              <input type="checkbox" checked={showSafe} onChange={(e) => setShowSafe(e.target.checked)} />
+              显示安全区
+            </label>
+            <button className="studio-btn studio-primary" disabled={!!busy} onClick={() => void run("export", () => exportCover(input, assets))}>
+              <Download />
+              {busy === "export" ? "正在导出…" : spec.safe ? "下载头条图 + 方图" : "下载 PNG"}
+            </button>
+          </div>
+
+          <div className="studio-canvas-wrap" style={{ aspectRatio: `${spec.width} / ${spec.height}`, maxWidth: s.scene === "xhs" ? 520 : undefined }}>
+            <canvas ref={canvasRef} className="studio-canvas" aria-label="封面预览图" />
+            {showSafe && spec.safe && (
+              <div className="studio-safe" style={{ left: pct(spec.safe.x, spec.width), top: pct(spec.safe.y, spec.height), width: pct(spec.safe.w, spec.width), height: pct(spec.safe.h, spec.height) }}>
+                <span>方图安全区</span>
+              </div>
+            )}
+            {showSafe && spec.obscured && (
+              <div className="studio-obscured" style={{ left: pct(spec.obscured.x, spec.width), top: pct(spec.obscured.y, spec.height), width: pct(spec.obscured.w, spec.width), height: pct(spec.obscured.h, spec.height) }}>
+                <span>时长遮挡</span>
+              </div>
+            )}
+          </div>
+
+          <div className="studio-messages" aria-live="polite">
+            {overflow && <p className="is-warn">标题太长，已在最小字号下截断。建议缩短到 20 字以内。</p>}
+            {template.needsImage === "yes" && !base && <p>这个模板需要底图。现在显示的是占位色块，导出也能用，但加上底图效果更好。</p>}
+            {error && <p className="is-warn">{error}</p>}
+          </div>
+
+          {spec.safe && (
+            <div className="studio-square">
+              <canvas ref={squareRef} aria-label="方图预览" />
+              <p>转发和次条显示的方图（自动从左侧裁出）</p>
+            </div>
+          )}
+        </main>
+      </div>
+    </div>
+  );
+}

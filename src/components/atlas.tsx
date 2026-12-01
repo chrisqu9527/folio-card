@@ -220,6 +220,9 @@ export function Atlas() {
                 {label}
               </button>
             ))}
+            <a href="/studio" className="folio-nav-link">
+              封面工坊
+            </a>
           </nav>
           <div className="folio-header-actions">
             <a

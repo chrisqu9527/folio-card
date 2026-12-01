@@ -2,6 +2,7 @@
 @import "tw-animate-css";
 @import "./discovery.css";
 @import "./editorial.css";
+@import "./studio.css";
 
 @theme {
   --color-bg: #f6f3eb;
