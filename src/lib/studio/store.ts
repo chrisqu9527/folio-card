@@ -15,6 +15,8 @@ interface StudioState {
   styleSource: "library" | "generic";
   libraryNo: string | null;
   promptMode: "distill" | "original";
+  /** 工作区模式：默认先拿提示词去生图，或切到代码排字画布。 */
+  workspace: "prompt" | "compose";
   /** 提示词用途：只画底图（代码排字）或 GPT 直接出完整封面。 */
   promptTarget: "base" | "direct";
   /** 是否附带角色参考图上传给生图模型。 */
@@ -23,6 +25,7 @@ interface StudioState {
   characterNote: string;
   /** GPT 直出模式下，是否一次输出当前平台全部尺寸（如 B站 16:9/4:3/3:4）。 */
   allPlatformSizes: boolean;
+  setWorkspace: (w: "prompt" | "compose") => void;
   setScene: (s: SceneId) => void;
   setTemplate: (t: TemplateId) => void;
   setContent: (patch: Partial<CoverContent>) => void;
@@ -42,6 +45,7 @@ interface StudioState {
 export const useStudio = create<StudioState>()(
   persist(
     (set) => ({
+      workspace: "prompt",
       scene: "bili",
       template: "fullbleed",
       content: defaultContent,
@@ -51,10 +55,11 @@ export const useStudio = create<StudioState>()(
       styleSource: "library",
       libraryNo: null,
       promptMode: "distill",
-      promptTarget: "base",
+      promptTarget: "direct",
       hasCharRef: false,
       characterNote: "",
       allPlatformSizes: true,
+      setWorkspace: (workspace) => set({ workspace }),
       setScene: (scene) => set({ scene }),
       setTemplate: (template) => set({ template }),
       setContent: (patch) => set((s) => ({ content: { ...s.content, ...patch } })),
@@ -70,7 +75,7 @@ export const useStudio = create<StudioState>()(
       setCharacterNote: (characterNote) => set({ characterNote }),
       setAllPlatformSizes: (allPlatformSizes) => set({ allPlatformSizes }),
     }),
-    { name: "folio-studio", version: 2 },
+    { name: "folio-studio", version: 3 },
   ),
 );
 

@@ -141,7 +141,8 @@ function imageRegion(c: Ctx, rect: Rect, radius?: number) {
 }
 
 function ghost(c: Ctx, rect: Rect, color: string, alpha: number) {
-  const ch = [...c.input.content.title.trim()].find((x) => /\S/.test(x)) ?? "文";
+  // 跳过书名号、引号等标点，优先取第一个中文汉字或字母数字作为水印占位字。
+  const ch = [...c.input.content.title.trim()].find((x) => /[\u4e00-\u9fffA-Za-z0-9]/.test(x)) ?? "文";
   const size = Math.min(rect.w, rect.h) * 0.72;
   const { family, weight } = titleFont(c);
   c.ops.push({ kind: "text", role: "ghost", lines: [ch], x: rect.x + rect.w / 2, y: rect.y + (rect.h - size * 1.1) / 2, lineHeight: size * 1.1, size, family, weight, color, alpha, align: "center" });

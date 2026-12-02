@@ -202,17 +202,17 @@ export function buildDirectCoverPrompt({
   });
 
   return [
-    `请作为「${platform.name}」资深视觉与封面设计师，根据以下故事与风格直接设计并生成封面。`,
+    `请作为「${platform.name}」资深视觉总监与封面设计师，围绕下面的故事独立构思创意并直接生成封面图。不要套用死板模板，画面必须紧扣这个具体故事的戏剧冲突与情绪。`,
     `【平台调性】${platform.tone}。`,
-    `【视觉画风】${stylePhrase}${styleCredit ? `（风格参考：${styleCredit}，仅借鉴画风笔触与色彩，不照搬原作构图与文字）` : ""}。`,
+    `【视觉画风】${stylePhrase}${styleCredit ? `（风格参考：${styleCredit}，仅借鉴画风笔触、材质与色彩，不要照搬原作构图与文字）` : ""}。`,
     `【大概故事】${story}。`,
     charLine ? `【${charLine.split("：")[0]}】${charLine.split("：").slice(1).join("：")}` : "",
     titleHint
-      ? `【封面文字】参考主标题「${titleHint}」。请严格按${platform.name}规则优化字数与断行：${platform.titleGuide}。`
-      : `【封面文字】请根据上面的故事自动提炼高点击封面文案（严禁写成流水账长标题）：${platform.titleGuide}。`,
-    `【排版与安全区】${platform.designRule}。`,
+      ? `【第一步 · 创意与文案策划】先基于这个故事构思最具点击欲的画面瞬间（明确人物微表情、动作、关键道具与色彩反差）；封面文字参考「${titleHint}」，并严格按${platform.name}规则优化字数、断行与视觉层级：${platform.titleGuide}。`
+      : `【第一步 · 创意与文案策划】先基于这个故事提炼核心冲突，想出 3 个不同切入点的封面短文案（严禁写成流水账长标题，必须符合：${platform.titleGuide}），再选出最抓人的一版，并为其设计最契合的人物微表情、动作、关键道具与环境光影。`,
+    `【第二步 · 排版与安全区】${platform.designRule}。`,
     `【输出尺寸】\n${sizeLines.join("\n")}`,
-    `【出图要求】中文汉字必须清晰准确无错别字；背景复杂处用柔和暗角或浅色留白托底，禁止廉价发光字与粗黑描边；${ANTI_SLOP_RULE}`,
+    `【出图要求】直接按选定的最佳创意出图；中文汉字必须清晰准确无错别字，全图文字不超过 2 种颜色，背景复杂处用柔和暗角或浅色留白托底，禁止廉价发光字与粗黑描边；${ANTI_SLOP_RULE}`,
   ]
     .filter(Boolean)
     .join("\n\n");

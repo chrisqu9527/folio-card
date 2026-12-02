@@ -168,7 +168,7 @@ export function CoverStudio() {
 
   // Render preview: load glyphs first, then lay out with real metrics.
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated || s.workspace !== "compose") return;
     const id = ++renderId.current;
     (async () => {
       await ensureFonts(input.preset, Object.values(input.content));
@@ -183,7 +183,7 @@ export function CoverStudio() {
         sq.getContext("2d")!.drawImage(canvasRef.current, spec.safe.x, spec.safe.y, spec.safe.w, spec.safe.h, 0, 0, spec.safe.w, spec.safe.h);
       }
     })();
-  }, [hydrated, input, assets, spec]);
+  }, [hydrated, s.workspace, input, assets, spec]);
 
   async function onBaseFile(file: File | undefined | null) {
     if (!file || !file.type.startsWith("image/")) return;
@@ -191,6 +191,7 @@ export function CoverStudio() {
       const img = await loadImage(await readFile(file));
       setBase({ img, tone: imageTone(img), name: file.name || "粘贴的图片" });
       setTransform({ scale: 1, offsetX: 0, offsetY: 0 });
+      s.setWorkspace("compose");
       setError(null);
     } catch (e) {
       setError((e as Error).message);
@@ -252,9 +253,220 @@ export function CoverStudio() {
           <span>FOLIO</span>
         </a>
         <strong className="studio-name">封面工坊</strong>
-        <span className="studio-tagline">AI 只画底图，标题交给排版。字不会错，随时能改。</span>
+        <div className="studio-mode-tabs" role="tablist" aria-label="封面工坊模式">
+          <button
+            role="tab"
+            aria-selected={s.workspace === "prompt"}
+            className={s.workspace === "prompt" ? "is-on" : ""}
+            onClick={() => s.setWorkspace("prompt")}
+          >
+            1 · 拿提示词去生图
+          </button>
+          <button
+            role="tab"
+            aria-selected={s.workspace === "compose"}
+            className={s.workspace === "compose" ? "is-on" : ""}
+            onClick={() => s.setWorkspace("compose")}
+          >
+            2 · 拖底图进来排字
+          </button>
+        </div>
+        <span className="studio-tagline">
+          {s.workspace === "prompt" ? "选平台和画风、写大概故事，直接复制提示词给 GPT / 即梦出图。" : "已有无字底图？拖进来代码排中文字，自动避开角标并导出 PNG。"}
+        </span>
       </header>
 
+      {s.workspace === "prompt" ? (
+        <div className="studio-body">
+          <aside className="studio-panel" aria-label="封面策划设置">
+            <section>
+              <h2>1 · 用在哪（平台与尺寸）</h2>
+              <div className="studio-platforms" role="group" aria-label="选择发布平台">
+                {platformList.map((p) => (
+                  <button
+                    key={p.id}
+                    aria-pressed={platform.id === p.id}
+                    className={platform.id === p.id ? "is-on" : ""}
+                    onClick={() => {
+                      if (platform.id !== p.id) s.setScene(p.scenes[0]);
+                    }}
+                  >
+                    <strong>{p.short}</strong>
+                    <small>{p.scenes.map((id) => scenes[id].sizeLabel).join(" / ")}</small>
+                  </button>
+                ))}
+              </div>
+              {platform.scenes.length > 1 && (
+                <div className="studio-seg" role="group" aria-label="选择平台尺寸">
+                  {platform.scenes.map((id) => {
+                    const sc = scenes[id];
+                    return (
+                      <button key={sc.id} aria-pressed={spec.id === sc.id} className={spec.id === sc.id ? "is-on" : ""} onClick={() => s.setScene(sc.id)}>
+                        <strong>{sc.sizeLabel}</strong>
+                        <small>{sc.ratioLabel}</small>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              <div className="studio-platform-card">
+                <p className="studio-note">
+                  <strong>{platform.name}调性：</strong>
+                  {platform.tone}
+                </p>
+                <p className="studio-note">
+                  <strong>文字建议：</strong>
+                  {platform.titleGuide}
+                </p>
+                <button className="studio-btn" onClick={() => applyPlatformStyle(platform.id)}>
+                  <Sparkles />
+                  套用「{platform.name}」推荐画风
+                </button>
+              </div>
+            </section>
+
+            <section>
+              <h2>2 · 故事与角色</h2>
+              <label className="studio-field">
+                大概故事 / 画面内容
+                <textarea
+                  rows={4}
+                  value={s.subject}
+                  placeholder="写大概故事、人物冲突或想画的场景（例如：范仲淹被贬后写下《岳阳楼记》，站在雨夜城楼上远望洞庭湖）"
+                  maxLength={300}
+                  onChange={(e) => s.setSubject(e.target.value)}
+                />
+              </label>
+              <label className="studio-field">
+                期望主标题（可选，留空则让 GPT 按平台规则自动起 3 个备选）
+                <input value={s.content.title} placeholder="例如：他早就知道赢不了" maxLength={40} onChange={(e) => s.setContent({ title: e.target.value })} />
+              </label>
+              <label className="studio-toggle">
+                <input type="checkbox" checked={s.hasCharRef} onChange={(e) => s.setHasCharRef(e.target.checked)} />
+                我有角色参考图（复制提示词后，连同角色图一起发给 GPT / 即梦）
+              </label>
+              {s.hasCharRef && (
+                <label className="studio-field">
+                  角色补充说明（可选）
+                  <input
+                    value={s.characterNote}
+                    placeholder="例如：穿青衫的中年文官，神情沉郁克制"
+                    maxLength={100}
+                    onChange={(e) => s.setCharacterNote(e.target.value)}
+                  />
+                </label>
+              )}
+            </section>
+
+            <section>
+              <h2>3 · 出图方式</h2>
+              <div className="studio-seg studio-seg-2" role="radiogroup" aria-label="生成方式">
+                <button role="radio" aria-checked={s.promptTarget === "direct"} className={s.promptTarget === "direct" ? "is-on" : ""} onClick={() => s.setPromptTarget("direct")}>
+                  <strong>GPT 直接出封面</strong>
+                  <small>自主构思画面、写字并避开角标</small>
+                </button>
+                <button role="radio" aria-checked={s.promptTarget === "base"} className={s.promptTarget === "base" ? "is-on" : ""} onClick={() => s.setPromptTarget("base")}>
+                  <strong>只画无字底图</strong>
+                  <small>画完拖回“排字模式”代码加字</small>
+                </button>
+              </div>
+              {s.promptTarget === "direct" && platform.scenes.length > 1 && (
+                <label className="studio-toggle">
+                  <input type="checkbox" checked={s.allPlatformSizes} onChange={(e) => s.setAllPlatformSizes(e.target.checked)} />
+                  一次输出「{platform.name}」全部尺寸（{platform.scenes.map((id) => scenes[id].sizeLabel).join(" + ")}）
+                </label>
+              )}
+            </section>
+          </aside>
+
+          <main className="studio-stage studio-prompt-stage" aria-label="画风与提示词工作台">
+            <section className="studio-card">
+              <div className="studio-card-head">
+                <div>
+                  <strong>第一步：挑一个你想要的画风</strong>
+                  <p className="studio-note">点击大图即可切换画风，系统已按「{platform.name}」把最对味的画风排在前面。</p>
+                </div>
+                <div className="studio-seg studio-seg-2 studio-compact-seg" role="tablist" aria-label="画风来源">
+                  <button role="tab" aria-selected={s.styleSource === "library"} className={s.styleSource === "library" ? "is-on" : ""} onClick={() => s.setStyleSource("library")}>
+                    <strong>画风库（{libraryImages.length}）</strong>
+                  </button>
+                  <button role="tab" aria-selected={s.styleSource === "generic"} className={s.styleSource === "generic" ? "is-on" : ""} onClick={() => s.setStyleSource("generic")}>
+                    <strong>通用 6 种</strong>
+                  </button>
+                </div>
+              </div>
+
+              {s.styleSource === "library" ? (
+                <div className="studio-wide-library">
+                  <LibraryPicker template={s.template} platform={platform.id} selectedNo={entry?.no ?? null} onSelect={(no) => s.setLibraryNo(no)} />
+                  {entry && libPrompt && (
+                    <div className="studio-entry studio-entry-wide">
+                      <img src={entry.covers[0]} alt={entry.title} />
+                      <div>
+                        <strong>
+                          #{entry.no} {entry.title}
+                        </strong>
+                        <span>{entry.style}</span>
+                        <span className="studio-model">
+                          推荐模型：<b>{libPrompt.model.label}</b>
+                          <em>{libPrompt.model.source === "author" ? "作者标注" : libPrompt.model.source === "inferred" ? "FOLIO 推断" : "未标注"}</em>
+                        </span>
+                        <a href={entry.sourceUrl} target="_blank" rel="noreferrer">
+                          @{entry.creator.handle} · 原帖 <ArrowUpRight />
+                        </a>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="studio-chips" role="radiogroup" aria-label="底图风格">
+                  {styleOptions.map((o) => (
+                    <button key={o.id} role="radio" aria-checked={s.style === o.id} className={s.style === o.id ? "is-on" : ""} onClick={() => s.setStyle(o.id)}>
+                      {o.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            <section className="studio-card">
+              <div className="studio-card-head">
+                <div>
+                  <strong>第二步：复制提示词发给 GPT / 即梦</strong>
+                  <p className="studio-note">
+                    {s.promptTarget === "direct"
+                      ? "这是一份导演构思型指令：发给 GPT 时附带你的角色参考图，它会先按你的故事构思最佳画面瞬间和短文案，再直接出图。"
+                      : "生成无字底图后，直接在这里按 Ctrl+V 粘贴（或点顶部「2 · 拖底图进来排字」），用代码精准排字并导出 PNG。"}
+                  </p>
+                </div>
+                <div className="studio-row">
+                  {useLibrary && (
+                    <button className="studio-btn" onClick={() => void downloadReference()} title="把原作图当风格参考图一起上传，画风更稳">
+                      <ImageDown />
+                      下载风格参考图
+                    </button>
+                  )}
+                  <button className="studio-btn studio-primary" onClick={() => void promptCopy.copy(activePrompt)}>
+                    {promptCopy.copied ? <Check /> : <Copy />}
+                    {promptCopy.copied ? "已复制提示词" : "复制提示词"}
+                  </button>
+                </div>
+              </div>
+              <div className="studio-prompt studio-prompt-large">
+                <pre tabIndex={0}>{activePrompt}</pre>
+              </div>
+              <div className="studio-card-foot">
+                <span className="studio-note">
+                  {useLibrary ? `风格参考来自 FOLIO #${entry!.no} @${entry!.creator.handle}，原作版权归原作者。` : `推荐模型：${basePrompt.model}（${basePrompt.modelNote}）。`}
+                </span>
+                <button className="studio-btn" onClick={() => s.setWorkspace("compose")}>
+                  已有底图？去代码排字导出 →
+                </button>
+              </div>
+            </section>
+          </main>
+        </div>
+      ) : (
       <div className="studio-body">
         <aside className="studio-panel" aria-label="封面设置">
           <section>
@@ -654,6 +866,7 @@ export function CoverStudio() {
           )}
         </main>
       </div>
+      )}
     </div>
   );
 }
