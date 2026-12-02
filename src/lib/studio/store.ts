@@ -11,6 +11,10 @@ interface StudioState {
   preset: Preset;
   style: string;
   subject: string;
+  /** Base-image style comes from the FOLIO library or from the generic presets. */
+  styleSource: "library" | "generic";
+  libraryNo: string | null;
+  promptMode: "distill" | "original";
   setScene: (s: SceneId) => void;
   setTemplate: (t: TemplateId) => void;
   setContent: (patch: Partial<CoverContent>) => void;
@@ -18,6 +22,9 @@ interface StudioState {
   replacePreset: (p: Preset) => void;
   setStyle: (s: string) => void;
   setSubject: (s: string) => void;
+  setStyleSource: (s: "library" | "generic") => void;
+  setLibraryNo: (no: string | null) => void;
+  setPromptMode: (m: "distill" | "original") => void;
 }
 
 export const useStudio = create<StudioState>()(
@@ -29,6 +36,9 @@ export const useStudio = create<StudioState>()(
       preset: defaultPreset,
       style: "minimal",
       subject: "",
+      styleSource: "library",
+      libraryNo: null,
+      promptMode: "distill",
       setScene: (scene) => set({ scene }),
       setTemplate: (template) => set({ template }),
       setContent: (patch) => set((s) => ({ content: { ...s.content, ...patch } })),
@@ -36,6 +46,9 @@ export const useStudio = create<StudioState>()(
       replacePreset: (preset) => set({ preset: { ...defaultPreset, ...preset } }),
       setStyle: (style) => set({ style }),
       setSubject: (subject) => set({ subject }),
+      setStyleSource: (styleSource) => set({ styleSource }),
+      setLibraryNo: (libraryNo) => set({ libraryNo }),
+      setPromptMode: (promptMode) => set({ promptMode }),
     }),
     { name: "folio-studio", version: 1 },
   ),

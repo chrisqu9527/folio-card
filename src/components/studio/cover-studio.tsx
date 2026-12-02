@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
-import { ArrowLeft, Check, Copy, Download, ImagePlus, Layers, Pipette, Trash2, Upload } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Check, Copy, Download, ImageDown, ImagePlus, Layers, Pipette, Trash2, Upload } from "lucide-react";
 import { brand } from "@/lib/brand";
 import { useStudio, presetFromJson, presetToJson } from "@/lib/studio/store";
 import { templateList, palettes } from "@/lib/studio/defaults";
 import { fontList } from "@/lib/studio/fonts";
 import { sceneList, scenes } from "@/lib/studio/sizes";
 import { buildBasePrompt, styleOptions } from "@/lib/studio/prompt";
+import { buildLibraryPrompt } from "@/lib/studio/library";
 import { dominantColor, imageTone, renderCover, type BaseTransform } from "@/lib/studio/render";
 import { download, ensureFonts, exportBatch, exportCover, layoutWithCanvas } from "@/lib/studio/export";
+import { LibraryPicker, entryByNo, libraryImages, picksFor } from "@/components/studio/library-picker";
 import type { LayoutInput, Tone } from "@/lib/studio/model";
 
 interface LoadedImage {
@@ -88,6 +90,22 @@ export function CoverStudio() {
     () => buildBasePrompt({ scene: s.scene, template: s.template, style: s.style, subject: s.subject }),
     [s.scene, s.template, s.style, s.subject],
   );
+  // Library entry: the explicit choice, or the first curated pick for this template.
+  const entry = useMemo(() => entryByNo(s.libraryNo) ?? picksFor(s.template, 1)[0], [s.libraryNo, s.template]);
+  const libPrompt = useMemo(
+    () => (entry ? buildLibraryPrompt({ entry: { ...entry, creator: entry.creator }, mode: s.promptMode, scene: s.scene, template: s.template, subject: s.subject }) : null),
+    [entry, s.promptMode, s.scene, s.template, s.subject],
+  );
+  const useLibrary = s.styleSource === "library" && !!libPrompt;
+  const activePrompt = useLibrary ? libPrompt!.prompt : basePrompt.prompt;
+
+  async function downloadReference() {
+    if (!entry) return;
+    const res = await fetch(entry.covers[0]);
+    const blob = await res.blob();
+    const ext = (entry.covers[0].split(".").pop() ?? "jpg").split("?")[0];
+    download(blob, `FOLIO-${entry.no}-风格参考图.${ext}`);
+  }
   const batchTitles = batch.split(/\r?\n/).map((t) => t.trim()).filter(Boolean);
 
   // Logo lives in the preset as a data URL; decode it for drawing.
@@ -250,31 +268,95 @@ export function CoverStudio() {
 
           <section>
             <h2>4 · 底图</h2>
-            <p className="studio-note">先复制提示词去即梦、豆包或 GPT 生成，再把图拖进来（也可以直接粘贴）。</p>
-            <div className="studio-chips" role="radiogroup" aria-label="底图风格">
-              {styleOptions.map((o) => (
-                <button key={o.id} role="radio" aria-checked={s.style === o.id} className={s.style === o.id ? "is-on" : ""} onClick={() => s.setStyle(o.id)}>
-                  {o.name}
-                </button>
-              ))}
+            <p className="studio-note">选一种画风，复制提示词去即梦、豆包或 GPT 生成，再把图拖进来（也可以直接粘贴）。</p>
+            <div className="studio-seg studio-seg-2" role="tablist" aria-label="画风来源">
+              <button role="tab" aria-selected={s.styleSource === "library"} className={s.styleSource === "library" ? "is-on" : ""} onClick={() => s.setStyleSource("library")}>
+                <strong>从画风库选</strong>
+                <small>{libraryImages.length} 条图像画风</small>
+              </button>
+              <button role="tab" aria-selected={s.styleSource === "generic"} className={s.styleSource === "generic" ? "is-on" : ""} onClick={() => s.setStyleSource("generic")}>
+                <strong>通用风格</strong>
+                <small>6 种基础画风</small>
+              </button>
             </div>
+
+            {s.styleSource === "library" ? (
+              <>
+                <LibraryPicker template={s.template} selectedNo={entry?.no ?? null} onSelect={(no) => s.setLibraryNo(no)} />
+                {entry && libPrompt && (
+                  <div className="studio-entry">
+                    <img src={entry.covers[0]} alt={entry.title} />
+                    <div>
+                      <strong>
+                        #{entry.no} {entry.title}
+                      </strong>
+                      <span>{entry.style}</span>
+                      <span className="studio-model">
+                        推荐模型：<b>{libPrompt.model.label}</b>
+                        <em>{libPrompt.model.source === "author" ? "作者标注" : libPrompt.model.source === "inferred" ? "FOLIO 推断" : "未标注"}</em>
+                      </span>
+                      <a href={entry.sourceUrl} target="_blank" rel="noreferrer">
+                        @{entry.creator.handle} · 原帖 <ArrowUpRight />
+                      </a>
+                    </div>
+                  </div>
+                )}
+                <div className="studio-seg studio-seg-2" role="radiogroup" aria-label="提示词写法">
+                  <button role="radio" aria-checked={s.promptMode === "distill"} className={s.promptMode === "distill" ? "is-on" : ""} onClick={() => s.setPromptMode("distill")}>
+                    <strong>提炼画风</strong>
+                    <small>只取风格，不会带字（推荐）</small>
+                  </button>
+                  <button role="radio" aria-checked={s.promptMode === "original"} className={s.promptMode === "original" ? "is-on" : ""} onClick={() => s.setPromptMode("original")}>
+                    <strong>原作者提示词</strong>
+                    <small>原文填好槽位，追加封面要求</small>
+                  </button>
+                </div>
+                {s.promptMode === "original" && libPrompt?.textWarning && (
+                  <p className="studio-note is-warn">这条原提示词要求画文字，已追加“忽略文字”。如果出图还是带字，换成“提炼画风”。</p>
+                )}
+              </>
+            ) : (
+              <div className="studio-chips" role="radiogroup" aria-label="底图风格">
+                {styleOptions.map((o) => (
+                  <button key={o.id} role="radio" aria-checked={s.style === o.id} className={s.style === o.id ? "is-on" : ""} onClick={() => s.setStyle(o.id)}>
+                    {o.name}
+                  </button>
+                ))}
+              </div>
+            )}
+
             <label className="studio-field">
               画面主题
               <input value={s.subject} placeholder="例如：一杯水里漂着几块冰" maxLength={80} onChange={(e) => s.setSubject(e.target.value)} />
             </label>
             <div className="studio-prompt">
-              <pre tabIndex={0}>{basePrompt.prompt}</pre>
+              <pre tabIndex={0}>{activePrompt}</pre>
               <div className="studio-prompt-foot">
                 <span>
-                  推荐：<strong>{basePrompt.model}</strong>
-                  <small>（{basePrompt.modelNote}；FOLIO 推断，非实测）</small>
+                  {useLibrary ? (
+                    <small>{libPrompt!.model.basis}</small>
+                  ) : (
+                    <>
+                      推荐：<strong>{basePrompt.model}</strong>
+                      <small>（{basePrompt.modelNote}；FOLIO 推断，非实测）</small>
+                    </>
+                  )}
                 </span>
-                <button className="studio-btn" onClick={() => void promptCopy.copy(basePrompt.prompt)}>
-                  {promptCopy.copied ? <Check /> : <Copy />}
-                  {promptCopy.copied ? "已复制" : "复制提示词"}
-                </button>
+                <div className="studio-row">
+                  {useLibrary && (
+                    <button className="studio-btn" onClick={() => void downloadReference()} title="把原作图当风格参考图一起上传，画风更稳">
+                      <ImageDown />
+                      参考图
+                    </button>
+                  )}
+                  <button className="studio-btn" onClick={() => void promptCopy.copy(activePrompt)}>
+                    {promptCopy.copied ? <Check /> : <Copy />}
+                    {promptCopy.copied ? "已复制" : "复制提示词"}
+                  </button>
+                </div>
               </div>
             </div>
+            {useLibrary && <p className="studio-note">小技巧：把“参考图”和提示词一起交给 GPT Image、Nano Banana 或即梦，画风最接近原作。原作版权归 @{entry!.creator.handle}，仅作风格参考。</p>}
             <label
               className="studio-drop"
               onDragOver={(e) => e.preventDefault()}

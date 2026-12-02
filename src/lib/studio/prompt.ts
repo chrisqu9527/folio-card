@@ -59,8 +59,11 @@ interface Composition {
   layout: string;
 }
 
+export const NO_TEXT_RULE = "画面中不要出现任何文字、字母、数字、logo 或水印。";
+export const ANTI_SLOP_RULE = "避免紫色渐变、塑料质感、过度锐化和过饱和的“AI 大片感”。";
+
 /** Where the base image sits in each template/scene, so the prompt asks for the right framing. */
-function composition(template: TemplateId, scene: SceneId): Composition {
+export function composition(template: TemplateId, scene: SceneId): Composition {
   const full = { wechat: "2.35:1 宽横图", xhs: "3:4 竖图", bili: "16:9 横图" }[scene];
   switch (template) {
     case "fullbleed":
@@ -108,8 +111,8 @@ export function buildBasePrompt({ scene, template, style, subject }: BasePromptI
     `画面内容：${topic}。`,
     `构图：${c.layout}。`,
     `比例：${c.ratio}。`,
-    "画面中不要出现任何文字、字母、数字、logo 或水印。",
-    "避免紫色渐变、塑料质感、过度锐化和过饱和的“AI 大片感”。",
+    NO_TEXT_RULE,
+    ANTI_SLOP_RULE,
   ].join("\n");
   return { prompt, model: s.model, modelNote: s.modelNote, ratio: c.ratio };
 }

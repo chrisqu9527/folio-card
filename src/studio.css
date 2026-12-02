@@ -304,6 +304,116 @@
   gap: 8px;
   font-size: 13px;
 }
+.studio-seg-2 {
+  grid-template-columns: repeat(2, 1fr);
+}
+.studio-note.is-warn {
+  color: var(--color-danger);
+}
+.studio-library {
+  display: grid;
+  gap: 8px;
+}
+.studio-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 0 10px;
+  background: var(--color-bg);
+}
+.studio-search input {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  padding: 8px 0;
+  color: var(--color-fg);
+  outline: none;
+}
+.studio-library-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+.studio-library-grid button {
+  position: relative;
+  aspect-ratio: 1;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 0;
+  overflow: hidden;
+  background: var(--color-surface-2);
+}
+.studio-library-grid img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.studio-library-grid span {
+  position: absolute;
+  left: 3px;
+  bottom: 3px;
+  font-size: 10px;
+  background: #26312dcc;
+  color: #fff;
+  padding: 0 4px;
+  border-radius: 2px;
+}
+.studio-library-grid .is-on {
+  outline: 3px solid var(--color-fg);
+  outline-offset: -3px;
+}
+.studio-entry {
+  display: grid;
+  grid-template-columns: 72px 1fr;
+  gap: 10px;
+  align-items: start;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 8px;
+  background: var(--color-bg);
+}
+.studio-entry img {
+  width: 72px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+}
+.studio-entry > div {
+  display: grid;
+  gap: 2px;
+  font-size: 12.5px;
+  min-width: 0;
+}
+.studio-entry span {
+  color: var(--color-muted);
+}
+.studio-entry a {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--color-muted);
+  font-size: 12px;
+}
+.studio-entry a svg {
+  width: 12px;
+  height: 12px;
+}
+.studio-model b {
+  color: var(--color-fg);
+}
+.studio-model em {
+  font-style: normal;
+  font-size: 11px;
+  margin-left: 6px;
+  color: var(--color-brand-gold);
+}
 .studio-stage {
   padding: 22px 28px 40px;
   display: grid;
