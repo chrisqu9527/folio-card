@@ -87,17 +87,19 @@ export function CoverStudio() {
     [spec.id, s.template, s.content, s.preset, base],
   );
   const assets = useMemo(() => ({ base: base?.img, logo: logoImg ?? undefined, transform }), [base, logoImg, transform]);
+  // 在「拿提示词去生图」模式下，只画底图时强制按当前所选平台画幅（fullbleed）出比例，不让局部排版模板偷偷改成 1:1 或 3:4。
+  const promptTemplate = s.workspace === "prompt" ? "fullbleed" : s.template;
   const basePrompt = useMemo(
     () =>
       buildBasePrompt({
         scene: spec.id,
-        template: s.template,
+        template: promptTemplate,
         style: s.style,
         subject: s.subject,
         hasCharRef: s.hasCharRef,
         characterNote: s.characterNote,
       }),
-    [spec.id, s.template, s.style, s.subject, s.hasCharRef, s.characterNote],
+    [spec.id, promptTemplate, s.style, s.subject, s.hasCharRef, s.characterNote],
   );
   // 画风库条目：优先已选编号，否则取当前平台与模板的精选首条。
   const entry = useMemo(() => entryByNo(s.libraryNo) ?? picksFor(s.template, 1, platform.id)[0], [s.libraryNo, s.template, platform.id]);
@@ -108,13 +110,13 @@ export function CoverStudio() {
             entry: { ...entry, creator: entry.creator },
             mode: s.promptMode,
             scene: spec.id,
-            template: s.template,
+            template: promptTemplate,
             subject: s.subject,
             hasCharRef: s.hasCharRef,
             characterNote: s.characterNote,
           })
         : null,
-    [entry, s.promptMode, spec.id, s.template, s.subject, s.hasCharRef, s.characterNote],
+    [entry, s.promptMode, spec.id, promptTemplate, s.subject, s.hasCharRef, s.characterNote],
   );
   const useLibrary = s.styleSource === "library" && !!libPrompt;
   const genericStyle = useMemo(() => styleOptions.find((o) => o.id === s.style) ?? styleOptions[0], [s.style]);
@@ -288,7 +290,11 @@ export function CoverStudio() {
                     aria-pressed={platform.id === p.id}
                     className={platform.id === p.id ? "is-on" : ""}
                     onClick={() => {
-                      if (platform.id !== p.id) s.setScene(p.scenes[0]);
+                      if (platform.id !== p.id) {
+                        s.setScene(p.scenes[0]);
+                        const firstNo = p.recommended.libraryNos.find((no) => !!entryByNo(no)) ?? null;
+                        if (firstNo) s.setLibraryNo(firstNo);
+                      }
                     }}
                   >
                     <strong>{p.short}</strong>
@@ -478,7 +484,12 @@ export function CoverStudio() {
                   aria-pressed={platform.id === p.id}
                   className={platform.id === p.id ? "is-on" : ""}
                   onClick={() => {
-                    if (platform.id !== p.id) s.setScene(p.scenes[0]);
+                    if (platform.id !== p.id) {
+                      s.setScene(p.scenes[0]);
+                      // 切换平台时，若当前画风不在新平台推荐池里，自动切到新平台首选画风。
+                      const firstNo = p.recommended.libraryNos.find((no) => !!entryByNo(no)) ?? null;
+                      if (firstNo) s.setLibraryNo(firstNo);
+                    }
                   }}
                 >
                   <strong>{p.short}</strong>

@@ -198,7 +198,13 @@ export function buildDirectCoverPrompt({
 
   const sizeLines = targetScenes.map((sp, i) => {
     const prefix = targetScenes.length > 1 ? `${i + 1}. ` : "";
-    return `${prefix}${sp.name}（${sp.sizeLabel}，${sp.width}×${sp.height}）：${sp.note}`;
+    const orientHint =
+      sp.orientation === "portrait"
+        ? "竖屏画幅（高>宽），严格纵向构图"
+        : sp.orientation === "wide"
+          ? "超宽横屏画幅（宽>高），严格横向构图"
+          : "横屏画幅（宽>高），严格横向构图，严禁受参考图影响画成竖图";
+    return `${prefix}${sp.name}（${sp.sizeLabel}，${sp.width}×${sp.height}，${orientHint}）：${sp.note}`;
   });
 
   return [

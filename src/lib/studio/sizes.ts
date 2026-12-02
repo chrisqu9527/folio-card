@@ -62,7 +62,7 @@ export const platforms: Record<PlatformId, PlatformProfile> = {
       template: "fullbleed",
       paletteId: "night",
       titleFont: "huangyou",
-      libraryNos: ["504", "530", "569", "643", "496"],
+      libraryNos: ["370", "012", "292", "299", "298", "366", "371", "377", "031", "243", "401", "687"],
     },
   },
   xhs: {
@@ -77,7 +77,7 @@ export const platforms: Record<PlatformId, PlatformProfile> = {
       template: "editorial",
       paletteId: "folio",
       titleFont: "serif",
-      libraryNos: ["324", "675", "347", "648", "083"],
+      libraryNos: ["324", "347", "348", "675", "648", "681", "692", "354", "308", "367", "083", "619"],
     },
   },
   douyin: {
@@ -92,7 +92,7 @@ export const platforms: Record<PlatformId, PlatformProfile> = {
       template: "series",
       paletteId: "cinnabar",
       titleFont: "huangyou",
-      libraryNos: ["530", "348", "648", "496", "643"],
+      libraryNos: ["377", "314", "673", "348", "012", "693", "332", "325", "686", "292", "401", "382"],
     },
   },
   channels: {
@@ -107,7 +107,7 @@ export const platforms: Record<PlatformId, PlatformProfile> = {
       template: "split",
       paletteId: "indigo",
       titleFont: "serif",
-      libraryNos: ["569", "324", "154", "643", "452"],
+      libraryNos: ["370", "366", "372", "687", "694", "365", "300", "293", "324", "452", "682", "243"],
     },
   },
   wechat: {
@@ -122,7 +122,7 @@ export const platforms: Record<PlatformId, PlatformProfile> = {
       template: "editorial",
       paletteId: "folio",
       titleFont: "serif",
-      libraryNos: ["174", "452", "569", "083", "604"],
+      libraryNos: ["370", "452", "354", "122", "073", "174", "320", "243", "604", "687", "083", "372"],
     },
   },
 };
