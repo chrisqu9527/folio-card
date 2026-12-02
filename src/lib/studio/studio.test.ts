@@ -2,8 +2,8 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { wrapText, fitText } from "./wrap.ts";
 import { layoutCover } from "./layout.ts";
-import { buildBasePrompt } from "./prompt.ts";
-import { scenes } from "./sizes.ts";
+import { buildBasePrompt, buildDirectCoverPrompt } from "./prompt.ts";
+import { sceneList, scenes } from "./sizes.ts";
 import { defaultPreset } from "./defaults.ts";
 import type { LayoutInput, Measure, Rect, SceneId, TemplateId } from "./model.ts";
 
@@ -58,7 +58,7 @@ describe("fitText", () => {
 });
 
 const templates: TemplateId[] = ["editorial", "split", "fullbleed", "notes", "series"];
-const sceneIds: SceneId[] = ["wechat", "xhs", "bili"];
+const sceneIds: SceneId[] = sceneList.map((s) => s.id);
 
 function input(scene: SceneId, template: TemplateId, title = "为什么冰会浮在水面上"): LayoutInput {
   return {
@@ -95,10 +95,12 @@ describe("layoutCover", () => {
       assert.ok(inside(r.titleBox, scenes.wechat.safe!), JSON.stringify(r.titleBox));
     });
 
-    it(`${template} @ bili: title avoids the duration badge corner`, () => {
-      const r = layoutCover(input("bili", template), measure);
-      assert.ok(!overlaps(r.titleBox, scenes.bili.obscured!), JSON.stringify(r.titleBox));
-    });
+    for (const scene of sceneIds.filter((id) => !!scenes[id].obscured)) {
+      it(`${template} @ ${scene}: title avoids obscured platform UI`, () => {
+        const r = layoutCover(input(scene, template), measure);
+        assert.ok(!overlaps(r.titleBox, scenes[scene].obscured!), JSON.stringify({ titleBox: r.titleBox, obscured: scenes[scene].obscured }));
+      });
+    }
   }
 
   it("long titles shrink instead of overflowing", () => {
@@ -134,5 +136,49 @@ describe("buildBasePrompt", () => {
     const p = buildBasePrompt({ scene: "wechat", template: "fullbleed", style: "ink", subject: "山间小屋" });
     assert.match(p.prompt, /左侧/);
     assert.match(p.prompt, /留白/);
+  });
+
+  it("includes character reference lock and platform tone when enabled", () => {
+    const p = buildBasePrompt({
+      scene: "bili43",
+      template: "fullbleed",
+      style: "retro",
+      subject: "书生夜雨独行",
+      hasCharRef: true,
+      characterNote: "青衫折扇",
+    });
+    assert.match(p.prompt, /角色参考/);
+    assert.match(p.prompt, /青衫折扇/);
+    assert.match(p.prompt, /B站/);
+    assert.match(p.prompt, /4:3/);
+  });
+});
+
+describe("buildDirectCoverPrompt", () => {
+  it("outputs all 3 Bilibili sizes and platform design rules in one prompt", () => {
+    const text = buildDirectCoverPrompt({
+      scene: "bili",
+      stylePhrase: "复古叙事插画",
+      subject: "李白求官三次碰壁后大笑离去",
+      title: "",
+      hasCharRef: true,
+      allPlatformSizes: true,
+    });
+    assert.match(text, /16:9/);
+    assert.match(text, /4:3/);
+    assert.match(text, /3:4/);
+    assert.match(text, /角色参考/);
+    assert.match(text, /4–8 字/);
+  });
+
+  it("supports Douyin and WeChat Channels 3:4 + 4:3 sizes", () => {
+    const dy = buildDirectCoverPrompt({ scene: "douyin34", stylePhrase: "高饱和涂鸦", subject: "普通人做副业踩坑", title: "", allPlatformSizes: true });
+    assert.match(dy, /抖音/);
+    assert.match(dy, /3:4/);
+    assert.match(dy, /4:3/);
+    const ch = buildDirectCoverPrompt({ scene: "channels34", stylePhrase: "日系杂志插画", subject: "中年人的第二曲线", title: "", allPlatformSizes: true });
+    assert.match(ch, /视频号/);
+    assert.match(ch, /3:4/);
+    assert.match(ch, /4:3/);
   });
 });

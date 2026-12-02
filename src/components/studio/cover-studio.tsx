@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
-import { ArrowLeft, ArrowUpRight, Check, Copy, Download, ImageDown, ImagePlus, Layers, Pipette, Trash2, Upload } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Check, Copy, Download, ImageDown, ImagePlus, Layers, Pipette, Sparkles, Trash2, Upload } from "lucide-react";
 import { brand } from "@/lib/brand";
 import { useStudio, presetFromJson, presetToJson } from "@/lib/studio/store";
 import { templateList, palettes } from "@/lib/studio/defaults";
 import { fontList } from "@/lib/studio/fonts";
-import { sceneList, scenes } from "@/lib/studio/sizes";
-import { buildBasePrompt, styleOptions } from "@/lib/studio/prompt";
+import { platformList, platformOf, platforms, scenes } from "@/lib/studio/sizes";
+import { buildBasePrompt, buildDirectCoverPrompt, styleOptions } from "@/lib/studio/prompt";
 import { buildLibraryPrompt } from "@/lib/studio/library";
 import { dominantColor, imageTone, renderCover, type BaseTransform } from "@/lib/studio/render";
 import { download, ensureFonts, exportBatch, exportCover, layoutWithCanvas } from "@/lib/studio/export";
 import { LibraryPicker, entryByNo, libraryImages, picksFor } from "@/components/studio/library-picker";
-import type { LayoutInput, Tone } from "@/lib/studio/model";
+import type { LayoutInput, PlatformId, Tone } from "@/lib/studio/model";
 
 interface LoadedImage {
   img: HTMLImageElement;
@@ -79,25 +79,73 @@ export function CoverStudio() {
 
   useEffect(() => setHydrated(true), []);
 
-  const spec = scenes[s.scene];
+  const spec = scenes[s.scene] ?? scenes.bili;
+  const platform = platformOf(spec.id);
   const template = templateList.find((t) => t.id === s.template)!;
   const input: LayoutInput = useMemo(
-    () => ({ scene: s.scene, template: s.template, content: s.content, preset: s.preset, hasImage: !!base, imageTone: base?.tone ?? "light" }),
-    [s.scene, s.template, s.content, s.preset, base],
+    () => ({ scene: spec.id, template: s.template, content: s.content, preset: s.preset, hasImage: !!base, imageTone: base?.tone ?? "light" }),
+    [spec.id, s.template, s.content, s.preset, base],
   );
   const assets = useMemo(() => ({ base: base?.img, logo: logoImg ?? undefined, transform }), [base, logoImg, transform]);
   const basePrompt = useMemo(
-    () => buildBasePrompt({ scene: s.scene, template: s.template, style: s.style, subject: s.subject }),
-    [s.scene, s.template, s.style, s.subject],
+    () =>
+      buildBasePrompt({
+        scene: spec.id,
+        template: s.template,
+        style: s.style,
+        subject: s.subject,
+        hasCharRef: s.hasCharRef,
+        characterNote: s.characterNote,
+      }),
+    [spec.id, s.template, s.style, s.subject, s.hasCharRef, s.characterNote],
   );
-  // Library entry: the explicit choice, or the first curated pick for this template.
-  const entry = useMemo(() => entryByNo(s.libraryNo) ?? picksFor(s.template, 1)[0], [s.libraryNo, s.template]);
+  // 画风库条目：优先已选编号，否则取当前平台与模板的精选首条。
+  const entry = useMemo(() => entryByNo(s.libraryNo) ?? picksFor(s.template, 1, platform.id)[0], [s.libraryNo, s.template, platform.id]);
   const libPrompt = useMemo(
-    () => (entry ? buildLibraryPrompt({ entry: { ...entry, creator: entry.creator }, mode: s.promptMode, scene: s.scene, template: s.template, subject: s.subject }) : null),
-    [entry, s.promptMode, s.scene, s.template, s.subject],
+    () =>
+      entry
+        ? buildLibraryPrompt({
+            entry: { ...entry, creator: entry.creator },
+            mode: s.promptMode,
+            scene: spec.id,
+            template: s.template,
+            subject: s.subject,
+            hasCharRef: s.hasCharRef,
+            characterNote: s.characterNote,
+          })
+        : null,
+    [entry, s.promptMode, spec.id, s.template, s.subject, s.hasCharRef, s.characterNote],
   );
   const useLibrary = s.styleSource === "library" && !!libPrompt;
-  const activePrompt = useLibrary ? libPrompt!.prompt : basePrompt.prompt;
+  const genericStyle = useMemo(() => styleOptions.find((o) => o.id === s.style) ?? styleOptions[0], [s.style]);
+  const directPrompt = useMemo(
+    () =>
+      buildDirectCoverPrompt({
+        scene: spec.id,
+        stylePhrase: useLibrary && entry ? `${entry.style}（${entry.excerpt}）` : genericStyle.phrase,
+        styleCredit: useLibrary && entry ? `FOLIO #${entry.no}「${entry.title}」@${entry.creator.handle}` : undefined,
+        subject: s.subject,
+        title: s.content.title,
+        hasCharRef: s.hasCharRef,
+        characterNote: s.characterNote,
+        allPlatformSizes: s.allPlatformSizes,
+      }),
+    [spec.id, useLibrary, entry, genericStyle, s.subject, s.content.title, s.hasCharRef, s.characterNote, s.allPlatformSizes],
+  );
+  const activePrompt = s.promptTarget === "direct" ? directPrompt : useLibrary ? libPrompt!.prompt : basePrompt.prompt;
+
+  /** 一键套用当前平台的推荐模板、配色、字体与画风库编号。 */
+  function applyPlatformStyle(pid: PlatformId) {
+    const rec = platforms[pid].recommended;
+    const pal = palettes.find((p) => p.id === rec.paletteId);
+    s.setTemplate(rec.template);
+    s.setPreset({ ...(pal ? pal.colors : {}), titleFont: rec.titleFont });
+    const firstValidNo = rec.libraryNos.find((no) => !!entryByNo(no)) ?? null;
+    if (firstValidNo) {
+      s.setStyleSource("library");
+      s.setLibraryNo(firstValidNo);
+    }
+  }
 
   async function downloadReference() {
     if (!entry) return;
@@ -210,16 +258,50 @@ export function CoverStudio() {
       <div className="studio-body">
         <aside className="studio-panel" aria-label="封面设置">
           <section>
-            <h2>1 · 用在哪</h2>
-            <div className="studio-seg">
-              {sceneList.map((sc) => (
-                <button key={sc.id} aria-pressed={s.scene === sc.id} className={s.scene === sc.id ? "is-on" : ""} onClick={() => s.setScene(sc.id)}>
-                  <strong>{sc.short}</strong>
-                  <small>{sc.ratioLabel}</small>
+            <h2>1 · 用在哪（平台与尺寸）</h2>
+            <div className="studio-platforms" role="group" aria-label="选择发布平台">
+              {platformList.map((p) => (
+                <button
+                  key={p.id}
+                  aria-pressed={platform.id === p.id}
+                  className={platform.id === p.id ? "is-on" : ""}
+                  onClick={() => {
+                    if (platform.id !== p.id) s.setScene(p.scenes[0]);
+                  }}
+                >
+                  <strong>{p.short}</strong>
+                  <small>{p.scenes.map((id) => scenes[id].sizeLabel).join(" / ")}</small>
                 </button>
               ))}
             </div>
-            <p className="studio-note">{spec.note}</p>
+            {platform.scenes.length > 1 && (
+              <div className="studio-seg" role="group" aria-label="选择平台尺寸">
+                {platform.scenes.map((id) => {
+                  const sc = scenes[id];
+                  return (
+                    <button key={sc.id} aria-pressed={spec.id === sc.id} className={spec.id === sc.id ? "is-on" : ""} onClick={() => s.setScene(sc.id)}>
+                      <strong>{sc.sizeLabel}</strong>
+                      <small>{sc.ratioLabel}</small>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            <div className="studio-platform-card">
+              <p className="studio-note">
+                <strong>{platform.name}调性：</strong>
+                {platform.tone}
+              </p>
+              <p className="studio-note">
+                <strong>文字建议：</strong>
+                {platform.titleGuide}
+              </p>
+              <p className="studio-note">{spec.note}</p>
+              <button className="studio-btn" onClick={() => applyPlatformStyle(platform.id)}>
+                <Sparkles />
+                套用「{platform.name}」推荐模板与画风
+              </button>
+            </div>
           </section>
 
           <section>
@@ -282,7 +364,7 @@ export function CoverStudio() {
 
             {s.styleSource === "library" ? (
               <>
-                <LibraryPicker template={s.template} selectedNo={entry?.no ?? null} onSelect={(no) => s.setLibraryNo(no)} />
+                <LibraryPicker template={s.template} platform={platform.id} selectedNo={entry?.no ?? null} onSelect={(no) => s.setLibraryNo(no)} />
                 {entry && libPrompt && (
                   <div className="studio-entry">
                     <img src={entry.covers[0]} alt={entry.title} />
@@ -326,14 +408,53 @@ export function CoverStudio() {
             )}
 
             <label className="studio-field">
-              画面主题
-              <input value={s.subject} placeholder="例如：一杯水里漂着几块冰" maxLength={80} onChange={(e) => s.setSubject(e.target.value)} />
+              大概故事 / 画面内容
+              <textarea
+                rows={3}
+                value={s.subject}
+                placeholder="写大概故事、人物冲突或想画的场景（例如：李白三次求官碰壁后大笑离去，身旁散落诗稿）"
+                maxLength={300}
+                onChange={(e) => s.setSubject(e.target.value)}
+              />
             </label>
+            <label className="studio-toggle">
+              <input type="checkbox" checked={s.hasCharRef} onChange={(e) => s.setHasCharRef(e.target.checked)} />
+              我有角色参考图（复制提示词后，把角色图一起发给 GPT / 即梦）
+            </label>
+            {s.hasCharRef && (
+              <label className="studio-field">
+                角色补充说明（可选）
+                <input
+                  value={s.characterNote}
+                  placeholder="例如：穿青衫的年轻书生，眼神带着不甘与倔强"
+                  maxLength={100}
+                  onChange={(e) => s.setCharacterNote(e.target.value)}
+                />
+              </label>
+            )}
+            <div className="studio-seg studio-seg-2" role="radiogroup" aria-label="生成方式">
+              <button role="radio" aria-checked={s.promptTarget === "base"} className={s.promptTarget === "base" ? "is-on" : ""} onClick={() => s.setPromptTarget("base")}>
+                <strong>只画底图</strong>
+                <small>无字底图，回这里代码排字</small>
+              </button>
+              <button role="radio" aria-checked={s.promptTarget === "direct"} className={s.promptTarget === "direct" ? "is-on" : ""} onClick={() => s.setPromptTarget("direct")}>
+                <strong>GPT 直接出封面</strong>
+                <small>自动带平台调性、字数与安全区</small>
+              </button>
+            </div>
+            {s.promptTarget === "direct" && platform.scenes.length > 1 && (
+              <label className="studio-toggle">
+                <input type="checkbox" checked={s.allPlatformSizes} onChange={(e) => s.setAllPlatformSizes(e.target.checked)} />
+                一次输出「{platform.name}」全部尺寸（{platform.scenes.map((id) => scenes[id].sizeLabel).join(" + ")}）
+              </label>
+            )}
             <div className="studio-prompt">
               <pre tabIndex={0}>{activePrompt}</pre>
               <div className="studio-prompt-foot">
                 <span>
-                  {useLibrary ? (
+                  {s.promptTarget === "direct" ? (
+                    <small>适合 GPT Image / 即梦直接出完整封面，附带角色参考图即可保持人物一致</small>
+                  ) : useLibrary ? (
                     <small>{libPrompt!.model.basis}</small>
                   ) : (
                     <>
@@ -505,7 +626,7 @@ export function CoverStudio() {
             </button>
           </div>
 
-          <div className="studio-canvas-wrap" style={{ aspectRatio: `${spec.width} / ${spec.height}`, maxWidth: s.scene === "xhs" ? 520 : undefined }}>
+          <div className="studio-canvas-wrap" style={{ aspectRatio: `${spec.width} / ${spec.height}`, maxWidth: spec.orientation === "portrait" ? 520 : undefined }}>
             <canvas ref={canvasRef} className="studio-canvas" aria-label="封面预览图" />
             {showSafe && spec.safe && (
               <div className="studio-safe" style={{ left: pct(spec.safe.x, spec.width), top: pct(spec.safe.y, spec.height), width: pct(spec.safe.w, spec.width), height: pct(spec.safe.h, spec.height) }}>
@@ -514,7 +635,7 @@ export function CoverStudio() {
             )}
             {showSafe && spec.obscured && (
               <div className="studio-obscured" style={{ left: pct(spec.obscured.x, spec.width), top: pct(spec.obscured.y, spec.height), width: pct(spec.obscured.w, spec.width), height: pct(spec.obscured.h, spec.height) }}>
-                <span>时长遮挡</span>
+                <span>{spec.obscuredLabel ?? "界面遮挡"}</span>
               </div>
             )}
           </div>

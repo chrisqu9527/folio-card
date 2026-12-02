@@ -2,7 +2,8 @@ import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { folio, type FolioPrompt } from "@/lib/folio";
 import { styleKits } from "@/lib/style-kits";
-import type { TemplateId } from "@/lib/studio/model";
+import { platforms } from "@/lib/studio/sizes";
+import type { PlatformId, TemplateId } from "@/lib/studio/model";
 
 /** Library entries usable as cover base-image styles: still images, not code films. */
 export const libraryImages: FolioPrompt[] = folio.prompts.filter((p) => p.medium === "image" && p.category !== "code");
@@ -16,8 +17,8 @@ const PICKS: Record<TemplateId, { kits: string[]; tags: RegExp }> = {
   series: { kits: ["characters", "comic"], tags: /漫画|角色|IP|系列/ },
 };
 
-/** Curated FOLIO kit sources first, then tag matches, newest first. */
-export function picksFor(template: TemplateId, limit = 12): FolioPrompt[] {
+/** 优先按当前平台推荐编号，其次按模板精选套件和标签筛选，按编号倒序。 */
+export function picksFor(template: TemplateId, limit = 12, platform?: PlatformId): FolioPrompt[] {
   const conf = PICKS[template];
   const seen = new Set<string>();
   const out: FolioPrompt[] = [];
@@ -27,6 +28,9 @@ export function picksFor(template: TemplateId, limit = 12): FolioPrompt[] {
       out.push(p);
     }
   };
+  if (platform) {
+    platforms[platform]?.recommended.libraryNos.forEach((no) => add(byNo.get(no)));
+  }
   for (const id of conf.kits) styleKits.find((k) => k.id === id)?.sources.forEach((no) => add(byNo.get(no)));
   [...libraryImages]
     .sort((a, b) => Number(b.no) - Number(a.no))
@@ -47,10 +51,20 @@ function search(q: string): FolioPrompt[] {
   );
 }
 
-export function LibraryPicker({ template, selectedNo, onSelect }: { template: TemplateId; selectedNo: string | null; onSelect: (no: string) => void }) {
+export function LibraryPicker({
+  template,
+  platform,
+  selectedNo,
+  onSelect,
+}: {
+  template: TemplateId;
+  platform?: PlatformId;
+  selectedNo: string | null;
+  onSelect: (no: string) => void;
+}) {
   const [query, setQuery] = useState("");
   const [shown, setShown] = useState(24);
-  const picks = useMemo(() => picksFor(template), [template]);
+  const picks = useMemo(() => picksFor(template, 12, platform), [template, platform]);
   const results = useMemo(() => search(query), [query]);
   const list = query.trim() ? results.slice(0, shown) : picks;
 
@@ -68,7 +82,13 @@ export function LibraryPicker({ template, selectedNo, onSelect }: { template: Te
           }}
         />
       </label>
-      <p className="studio-note">{query.trim() ? `找到 ${results.length} 条` : "适合这个模板的精选画风"}</p>
+      <p className="studio-note">
+        {query.trim()
+          ? `找到 ${results.length} 条`
+          : platform
+            ? `适合「${platforms[platform].name}」与当前模板的精选画风`
+            : "适合这个模板的精选画风"}
+      </p>
       <div className="studio-library-grid" role="listbox" aria-label="画风库">
         {list.map((p) => (
           <button

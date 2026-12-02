@@ -1,4 +1,5 @@
-import { ANTI_SLOP_RULE, NO_TEXT_RULE, composition } from "./prompt.ts";
+import { ANTI_SLOP_RULE, NO_TEXT_RULE, characterRefLine, composition } from "./prompt.ts";
+import { platformOf } from "./sizes.ts";
 import type { SceneId, TemplateId } from "./model.ts";
 
 /**
@@ -111,6 +112,8 @@ export interface LibraryPromptInput {
   scene: SceneId;
   template: TemplateId;
   subject: string;
+  hasCharRef?: boolean;
+  characterNote?: string;
 }
 
 export interface LibraryPrompt {
@@ -121,12 +124,14 @@ export interface LibraryPrompt {
   textWarning: boolean;
 }
 
-export function buildLibraryPrompt({ entry, mode, scene, template, subject }: LibraryPromptInput): LibraryPrompt {
+export function buildLibraryPrompt({ entry, mode, scene, template, subject, hasCharRef, characterNote }: LibraryPromptInput): LibraryPrompt {
   const c = composition(template, scene);
-  const topic = subject.trim() || "【在这里写画面主题】";
+  const platform = platformOf(scene);
+  const topic = subject.trim() || "【在这里写大概故事或画面内容】";
   const ratioShort = c.ratio.split(" ")[0];
   const model = inferModel(entry);
   const credit = `FOLIO #${entry.no}「${entry.title}」@${entry.creator.handle}`;
+  const charLine = characterRefLine(hasCharRef, characterNote);
   const refNote = "如果一起上传了这条画风的参考图：只借鉴画风、笔触和配色，不要照搬构图，也不要照搬画面里的文字。";
 
   if (mode === "distill") {
@@ -134,13 +139,17 @@ export function buildLibraryPrompt({ entry, mode, scene, template, subject }: Li
     const detail = visualOnly(entry.excerpt);
     const prompt = [
       `画风：${style}${detail ? `。${detail}` : ""}（参考 ${credit}）。`,
+      `平台调性（${platform.name}）：${platform.tone}。`,
       `画面内容：${topic}。`,
+      charLine,
       `构图：${c.layout}。`,
       `比例：${c.ratio}。`,
       NO_TEXT_RULE,
       ANTI_SLOP_RULE,
       refNote,
-    ].join("\n");
+    ]
+      .filter(Boolean)
+      .join("\n");
     return { prompt, model, ratio: c.ratio, textWarning: false };
   }
 
@@ -150,11 +159,15 @@ export function buildLibraryPrompt({ entry, mode, scene, template, subject }: Li
     filled,
     "",
     `——封面底图要求（FOLIO 封面工坊追加，优先级高于上文）——`,
+    `平台调性（${platform.name}）：${platform.tone}。`,
     `画面内容：${topic}。`,
+    charLine,
     `构图：${c.layout}。`,
     `比例：${c.ratio}。`,
     `${NO_TEXT_RULE}${textWarning ? "上文中关于标题、文字、排版的要求全部忽略，文字会在后期另外排版。" : ""}`,
     `原提示词来源：${credit}。`,
-  ].join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
   return { prompt, model, ratio: c.ratio, textWarning };
 }

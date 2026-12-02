@@ -1,6 +1,17 @@
-/** Cover Studio: shared types. Pure data, no DOM access, so layout can be unit-tested in Node. */
+/** 封面工坊共享类型定义。纯数据结构，不依赖 DOM，便于在 Node 中做单元测试。 */
 
-export type SceneId = "wechat" | "xhs" | "bili";
+export type PlatformId = "wechat" | "xhs" | "bili" | "douyin" | "channels";
+export type Orientation = "wide" | "landscape" | "portrait";
+export type SceneId =
+  | "wechat"
+  | "xhs"
+  | "bili"
+  | "bili43"
+  | "bili34"
+  | "douyin34"
+  | "douyin43"
+  | "channels34"
+  | "channels43";
 export type TemplateId = "editorial" | "split" | "fullbleed" | "notes" | "series";
 export type FontId = "serif" | "sans" | "xiaowei" | "huangyou" | "brush";
 export type Tone = "light" | "dark";

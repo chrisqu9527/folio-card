@@ -15,6 +15,14 @@ interface StudioState {
   styleSource: "library" | "generic";
   libraryNo: string | null;
   promptMode: "distill" | "original";
+  /** 提示词用途：只画底图（代码排字）或 GPT 直接出完整封面。 */
+  promptTarget: "base" | "direct";
+  /** 是否附带角色参考图上传给生图模型。 */
+  hasCharRef: boolean;
+  /** 角色补充说明（如主角身份、服装或气质）。 */
+  characterNote: string;
+  /** GPT 直出模式下，是否一次输出当前平台全部尺寸（如 B站 16:9/4:3/3:4）。 */
+  allPlatformSizes: boolean;
   setScene: (s: SceneId) => void;
   setTemplate: (t: TemplateId) => void;
   setContent: (patch: Partial<CoverContent>) => void;
@@ -25,13 +33,17 @@ interface StudioState {
   setStyleSource: (s: "library" | "generic") => void;
   setLibraryNo: (no: string | null) => void;
   setPromptMode: (m: "distill" | "original") => void;
+  setPromptTarget: (t: "base" | "direct") => void;
+  setHasCharRef: (v: boolean) => void;
+  setCharacterNote: (s: string) => void;
+  setAllPlatformSizes: (v: boolean) => void;
 }
 
 export const useStudio = create<StudioState>()(
   persist(
     (set) => ({
-      scene: "wechat",
-      template: "editorial",
+      scene: "bili",
+      template: "fullbleed",
       content: defaultContent,
       preset: defaultPreset,
       style: "minimal",
@@ -39,6 +51,10 @@ export const useStudio = create<StudioState>()(
       styleSource: "library",
       libraryNo: null,
       promptMode: "distill",
+      promptTarget: "base",
+      hasCharRef: false,
+      characterNote: "",
+      allPlatformSizes: true,
       setScene: (scene) => set({ scene }),
       setTemplate: (template) => set({ template }),
       setContent: (patch) => set((s) => ({ content: { ...s.content, ...patch } })),
@@ -49,8 +65,12 @@ export const useStudio = create<StudioState>()(
       setStyleSource: (styleSource) => set({ styleSource }),
       setLibraryNo: (libraryNo) => set({ libraryNo }),
       setPromptMode: (promptMode) => set({ promptMode }),
+      setPromptTarget: (promptTarget) => set({ promptTarget }),
+      setHasCharRef: (hasCharRef) => set({ hasCharRef }),
+      setCharacterNote: (characterNote) => set({ characterNote }),
+      setAllPlatformSizes: (allPlatformSizes) => set({ allPlatformSizes }),
     }),
-    { name: "folio-studio", version: 1 },
+    { name: "folio-studio", version: 2 },
   ),
 );
 

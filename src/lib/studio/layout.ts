@@ -13,6 +13,8 @@ interface Ctx {
   H: number;
   u: number;
   m: number;
+  /** 避开平台底部遮挡区后的文字安全下边界。 */
+  safeBottom: number;
   input: LayoutInput;
   measure: Measure;
   ops: DrawOp[];
@@ -198,25 +200,27 @@ function textStack(
 // ── Templates ────────────────────────────────────────────────────────────────
 
 function editorial(c: Ctx) {
-  const { W, H, u, m, input } = c;
+  const { W, H, u, m, safeBottom, input } = c;
   const { paper, ink, accent } = input.preset;
+  const spec = scenes[input.scene];
   c.ops.push({ kind: "paper", rect: { x: 0, y: 0, w: W, h: H }, color: paper });
   frame(c, u * 2.4, ink);
-  if (input.scene === "wechat") {
+  if (spec.orientation === "wide") {
     const s = scenes.wechat.safe!;
     textStack(c, { x: m, y: m, w: s.w - 2 * m, h: H - 2 * m }, { titleMax: u * 13, titleMin: u * 5, maxLines: 4, ink, accent, valign: "bottom" });
     c.ops.push({ kind: "line", x1: s.w, y1: m, x2: s.w, y2: H - m, color: ink, width: Math.max(1, u * 0.18), alpha: 0.35 });
     const zone = { x: s.w + u * 4, y: m, w: W - s.w - m - u * 4, h: H - 2 * m };
     if (input.hasImage) imageRegion(c, zone);
     else ghost(c, zone, accent, 0.16);
-  } else if (input.scene === "xhs") {
+  } else if (spec.orientation === "portrait") {
     const imgTop = H * 0.62;
-    const textH = input.hasImage ? imgTop - m - u * 5 : H - 2 * m;
+    const textBottom = input.hasImage ? Math.min(imgTop - u * 5, safeBottom) : safeBottom;
+    const textH = Math.max(textBottom - m, u * 24);
     textStack(c, { x: m, y: m, w: W - 2 * m, h: textH }, { titleMax: u * 14, titleMin: u * 6, maxLines: 4, ink, accent, valign: input.hasImage ? "bottom" : "center" });
     if (input.hasImage) imageRegion(c, { x: m, y: imgTop, w: W - 2 * m, h: H - imgTop - m });
   } else {
     const colW = W * 0.58 - m;
-    textStack(c, { x: m, y: m, w: colW, h: H - 2 * m }, { titleMax: u * 13, titleMin: u * 5, maxLines: 3, ink, accent, valign: "bottom" });
+    textStack(c, { x: m, y: m, w: colW, h: safeBottom - m }, { titleMax: u * 13, titleMin: u * 5, maxLines: 3, ink, accent, valign: "bottom" });
     const zone = { x: W * 0.6, y: m, w: W * 0.4 - m, h: H - 2 * m };
     if (input.hasImage) imageRegion(c, zone);
     else ghost(c, zone, accent, 0.16);
@@ -224,27 +228,32 @@ function editorial(c: Ctx) {
 }
 
 function split(c: Ctx) {
-  const { W, H, u, m, input } = c;
+  const { W, H, u, m, safeBottom, input } = c;
   const { paper, ink, accent } = input.preset;
+  const spec = scenes[input.scene];
+  const hasBottomBand = !!(spec.obscured && spec.obscured.x === 0);
   c.ops.push({ kind: "paper", rect: { x: 0, y: 0, w: W, h: H }, color: paper });
-  if (input.scene === "wechat") {
+  if (spec.orientation === "wide") {
     const s = scenes.wechat.safe!;
     imageRegion(c, { x: s.w, y: 0, w: W - s.w, h: H });
     textStack(c, { x: m, y: m, w: s.w - 2 * m, h: H - 2 * m }, { titleMax: u * 12, titleMin: u * 5, maxLines: 4, ink, accent, valign: "center" });
-  } else if (input.scene === "xhs") {
-    const ih = H * 0.56;
+  } else if (spec.orientation === "portrait") {
+    const ih = H * (hasBottomBand ? 0.46 : 0.56);
     imageRegion(c, { x: 0, y: 0, w: W, h: ih });
-    textStack(c, { x: m, y: ih + u * 5, w: W - 2 * m, h: H - ih - u * 5 - m }, { titleMax: u * 11, titleMin: u * 5, maxLines: 3, ink, accent, valign: "top" });
+    const ty = ih + u * 4.5;
+    textStack(c, { x: m, y: ty, w: W - 2 * m, h: Math.max(safeBottom - ty, u * 22) }, { titleMax: u * 11, titleMin: u * 5, maxLines: 3, ink, accent, valign: "top" });
   } else {
     const tw = W * 0.48;
     imageRegion(c, { x: tw, y: 0, w: W - tw, h: H });
-    textStack(c, { x: m, y: m, w: tw - 2 * m, h: H - 2 * m }, { titleMax: u * 12, titleMin: u * 5, maxLines: 4, ink, accent, valign: "center" });
+    textStack(c, { x: m, y: m, w: tw - 2 * m, h: safeBottom - m }, { titleMax: u * 12, titleMin: u * 5, maxLines: 4, ink, accent, valign: "center" });
   }
 }
 
 function fullbleed(c: Ctx) {
-  const { W, H, u, m, input } = c;
+  const { W, H, u, m, safeBottom, input } = c;
   const { paper, accent } = input.preset;
+  const spec = scenes[input.scene];
+  const hasBottomBand = !!(spec.obscured && spec.obscured.x === 0);
   const dark = input.hasImage && input.imageTone === "dark";
   const fadeColor = dark ? DARK_FADE : paper;
   const ink = dark ? DARK_TEXT : input.preset.ink;
@@ -254,22 +263,30 @@ function fullbleed(c: Ctx) {
     c.ops.push({ kind: "paper", rect: full, color: paper });
     c.ops.push({ kind: "rect", rect: full, color: accent, alpha: 0.12 });
   }
-  if (input.scene === "xhs") {
-    c.ops.push({ kind: "fade", rect: { x: 0, y: H * 0.42, w: W, h: H * 0.58 }, color: fadeColor, from: "bottom" });
-    if (!input.hasImage) ghost(c, { x: 0, y: 0, w: W, h: H * 0.5 }, accent, 0.2);
-    textStack(c, { x: m, y: H * 0.6, w: W - 2 * m, h: H * 0.4 - m }, { titleMax: u * 12, titleMin: u * 5, maxLines: 3, ink, accent, valign: "bottom" });
+  if (spec.orientation === "portrait") {
+    if (hasBottomBand) {
+      // B站/抖音/视频号 3:4 底部有遮挡区，采用「上文下图」渐变把标题锁定在顶部安全区。
+      c.ops.push({ kind: "fade", rect: { x: 0, y: 0, w: W, h: H * 0.56 }, color: fadeColor, from: "top" });
+      if (!input.hasImage) ghost(c, { x: 0, y: H * 0.48, w: W, h: H * 0.42 }, accent, 0.2);
+      textStack(c, { x: m, y: m, w: W - 2 * m, h: H * 0.42 - m }, { titleMax: u * 12, titleMin: u * 5, maxLines: 3, ink, accent, valign: "top" });
+    } else {
+      c.ops.push({ kind: "fade", rect: { x: 0, y: H * 0.42, w: W, h: H * 0.58 }, color: fadeColor, from: "bottom" });
+      if (!input.hasImage) ghost(c, { x: 0, y: 0, w: W, h: H * 0.5 }, accent, 0.2);
+      textStack(c, { x: m, y: H * 0.6, w: W - 2 * m, h: H * 0.4 - m }, { titleMax: u * 12, titleMin: u * 5, maxLines: 3, ink, accent, valign: "bottom" });
+    }
   } else {
-    const fadeW = input.scene === "wechat" ? W * 0.6 : W * 0.66;
+    const fadeW = spec.orientation === "wide" ? W * 0.6 : W * 0.66;
     c.ops.push({ kind: "fade", rect: { x: 0, y: 0, w: fadeW, h: H }, color: fadeColor, from: "left" });
     if (!input.hasImage) ghost(c, { x: W * 0.55, y: 0, w: W * 0.45, h: H }, accent, 0.2);
-    const colW = input.scene === "wechat" ? scenes.wechat.safe!.w - 2 * m : W * 0.5 - m;
-    textStack(c, { x: m, y: m, w: colW, h: H - 2 * m }, { titleMax: u * 12, titleMin: u * 5, maxLines: 4, ink, accent, valign: "bottom" });
+    const colW = spec.orientation === "wide" ? scenes.wechat.safe!.w - 2 * m : W * 0.5 - m;
+    textStack(c, { x: m, y: m, w: colW, h: safeBottom - m }, { titleMax: u * 12, titleMin: u * 5, maxLines: 4, ink, accent, valign: "bottom" });
   }
 }
 
 function notes(c: Ctx) {
-  const { W, H, u, m, input } = c;
+  const { W, H, u, m, safeBottom, input } = c;
   const { paper, ink, accent } = input.preset;
+  const spec = scenes[input.scene];
   const full = { x: 0, y: 0, w: W, h: H };
   c.ops.push({ kind: "paper", rect: full, color: paper });
   c.ops.push({ kind: "grid", rect: full, step: u * 4.5, color: ink, alpha: 0.06 });
@@ -295,7 +312,7 @@ function notes(c: Ctx) {
   };
   const titleOpts = (max: number, min: number, maxLines: number, valign: VAlign = "center") => ({ max, min, maxLines, color: ink, valign, highlight: accent });
 
-  if (input.scene === "wechat") {
+  if (spec.orientation === "wide") {
     const s = scenes.wechat.safe!;
     const col = { x: m, y: m, w: s.w - 2 * m, h: H - 2 * m };
     const tagH = tag(c, col.x, col.y, col.w, ink, accent);
@@ -308,32 +325,34 @@ function notes(c: Ctx) {
     const pw = W - px - m - (input.hasImage ? img + u * 5 : 0);
     drawPoints({ x: px, y: m, w: pw, h: H - 2 * m }, u * 4.6);
     if (input.hasImage) imageRegion(c, { x: W - m - img, y: (H - img) / 2, w: img, h: img }, u * 2);
-  } else if (input.scene === "xhs") {
+  } else if (spec.orientation === "portrait") {
     const tagH = tag(c, m, m, W - 2 * m, ink, accent);
-    const t = title(c, { x: m, y: m + (tagH ? tagH + u * 3.5 : 0), w: W - 2 * m, h: H * 0.34 }, titleOpts(u * 13, u * 5, 3, "top"));
-    const img = W * 0.36;
-    const py = t.y + t.h + u * 6;
-    const bottom = H - m - (input.hasImage ? img + u * 4 : u * 6);
+    const t = title(c, { x: m, y: m + (tagH ? tagH + u * 3.5 : 0), w: W - 2 * m, h: H * 0.3 }, titleOpts(u * 13, u * 5, 3, "top"));
+    const img = W * 0.32;
+    const py = t.y + t.h + u * 5;
+    const bottom = safeBottom - (input.hasImage ? img + u * 3.5 : u * 5);
     drawPoints({ x: m, y: py, w: W - 2 * m, h: Math.max(bottom - py, u * 10) }, u * 4.2);
-    if (input.hasImage) imageRegion(c, { x: W - m - img, y: H - m - img, w: img, h: img }, u * 2);
-    footer(c, m, H - m, W - 2 * m - (input.hasImage ? img + u * 3 : 0), ink);
+    if (input.hasImage) imageRegion(c, { x: W - m - img, y: safeBottom - img, w: img, h: img }, u * 2);
+    footer(c, m, safeBottom, W - 2 * m - (input.hasImage ? img + u * 3 : 0), ink);
   } else {
     const colW = W * 0.5 - m;
     const tagH = tag(c, m, m, colW, ink, accent);
-    const footH = footer(c, m, H - m, colW, ink);
+    const footH = footer(c, m, safeBottom, colW, ink);
     const top = m + (tagH ? tagH + u * 3.5 : 0);
-    title(c, { x: m, y: top, w: colW, h: H - m - top - (footH ? footH + u * 3 : 0) }, titleOpts(u * 13, u * 5, 4));
+    title(c, { x: m, y: top, w: colW, h: safeBottom - top - (footH ? footH + u * 3 : 0) }, titleOpts(u * 13, u * 5, 4));
     const px = W * 0.55;
-    const img = H * 0.34;
+    const img = H * 0.32;
     if (input.hasImage) imageRegion(c, { x: px, y: m, w: img, h: img }, u * 2);
-    const py = input.hasImage ? m + img + u * 4 : m;
-    drawPoints({ x: px, y: py, w: W - px - m, h: H * 0.84 - py }, u * 4.6);
+    const py = input.hasImage ? m + img + u * 3.5 : m;
+    drawPoints({ x: px, y: py, w: W - px - m, h: Math.min(H * 0.84, safeBottom) - py }, u * 4.5);
   }
 }
 
 function series(c: Ctx) {
-  const { W, H, u, m, input } = c;
+  const { W, H, u, m, safeBottom, input } = c;
   const { paper, ink, accent } = input.preset;
+  const spec = scenes[input.scene];
+  const hasBottomBand = !!(spec.obscured && spec.obscured.x === 0);
   const issue = input.content.issue.trim();
   const display = fonts.huangyou;
   const issueBlock = (x: number, y: number, size: number, color: string, align: TextAlign = "left") => {
@@ -345,25 +364,26 @@ function series(c: Ctx) {
   };
   c.ops.push({ kind: "paper", rect: { x: 0, y: 0, w: W, h: H }, color: paper });
 
-  if (input.scene === "xhs") {
-    const bandH = H * 0.24;
+  if (spec.orientation === "portrait") {
+    const bandH = H * (hasBottomBand ? 0.2 : 0.24);
+    const imgH = H * (hasBottomBand ? 0.34 : 0.44);
     c.ops.push({ kind: "rect", rect: { x: 0, y: 0, w: W, h: bandH }, color: accent });
     tag(c, m, m, W * 0.6, paper, paper);
     issueBlock(W - m, m * 0.8, u * 12, paper, "right");
-    imageRegion(c, { x: 0, y: bandH, w: W, h: H * 0.44 });
-    const ty = bandH + H * 0.44 + u * 5;
-    const footH = footer(c, m, H - m, W - 2 * m, ink);
-    title(c, { x: m, y: ty, w: W - 2 * m, h: H - m - ty - (footH ? footH + u * 2 : 0) }, { max: u * 15, min: u * 5, maxLines: 3, color: ink, valign: "center" });
+    imageRegion(c, { x: 0, y: bandH, w: W, h: imgH });
+    const ty = bandH + imgH + u * 4.5;
+    const footH = footer(c, m, safeBottom, W - 2 * m, ink);
+    title(c, { x: m, y: ty, w: W - 2 * m, h: Math.max(safeBottom - ty - (footH ? footH + u * 2 : 0), u * 14) }, { max: u * 15, min: u * 5, maxLines: 3, color: ink, valign: "center" });
   } else {
-    const bandW = input.scene === "wechat" ? scenes.wechat.safe!.w : W * 0.48;
+    const bandW = spec.orientation === "wide" ? scenes.wechat.safe!.w : W * 0.48;
     c.ops.push({ kind: "rect", rect: { x: 0, y: 0, w: bandW, h: H }, color: accent });
     imageRegion(c, { x: bandW, y: 0, w: W - bandW, h: H });
-    const col = { x: m, y: m, w: bandW - 2 * m, h: H - 2 * m };
+    const col = { x: m, y: m, w: bandW - 2 * m, h: safeBottom - m };
     const tagH = tag(c, col.x, col.y, col.w, paper, paper);
-    const issueH = issueBlock(col.x, col.y + (tagH ? tagH + u * 2.5 : 0), u * (input.scene === "wechat" ? 22 : 24), paper);
+    const issueH = issueBlock(col.x, col.y + (tagH ? tagH + u * 2.5 : 0), u * (spec.orientation === "wide" ? 22 : 24), paper);
     const top = col.y + (tagH ? tagH + u * 2.5 : 0) + (issueH ? issueH + u * 3 : 0);
     const footH = footer(c, col.x, col.y + col.h, col.w, paper);
-    title(c, { x: col.x, y: top, w: col.w, h: col.y + col.h - top - (footH ? footH + u * 2.5 : 0) }, { max: u * 15, min: u * 4.5, maxLines: 3, color: paper, valign: "bottom", lineHeight: 1.12 });
+    title(c, { x: col.x, y: top, w: col.w, h: Math.max(col.y + col.h - top - (footH ? footH + u * 2.5 : 0), u * 14) }, { max: u * 15, min: u * 4.5, maxLines: 3, color: paper, valign: "bottom", lineHeight: 1.12 });
   }
 }
 
@@ -374,7 +394,10 @@ export function layoutCover(input: LayoutInput, measure: Measure): LayoutResult 
   const W = spec.width;
   const H = spec.height;
   const u = Math.min(W, H) / 100;
-  const c: Ctx = { W, H, u, m: u * 7, input, measure, ops: [], titleBox: { x: 0, y: 0, w: 0, h: 0 }, overflow: false };
+  const m = u * 7;
+  // 若存在通栏底部遮挡区，将文字安全下边界自动抬高至遮挡区上方。
+  const safeBottom = spec.obscured && spec.obscured.x === 0 ? Math.min(H - m, spec.obscured.y - u * 2.5) : H - m;
+  const c: Ctx = { W, H, u, m, safeBottom, input, measure, ops: [], titleBox: { x: 0, y: 0, w: 0, h: 0 }, overflow: false };
   templateFns[input.template](c);
   aiLabel(c);
   return { width: W, height: H, ops: c.ops, overflow: c.overflow, titleBox: c.titleBox };

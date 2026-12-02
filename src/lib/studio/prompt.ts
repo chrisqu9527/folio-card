@@ -1,10 +1,11 @@
+import { platformOf, scenes } from "./sizes.ts";
 import type { SceneId, TemplateId } from "./model.ts";
 
 export interface StyleOption {
   id: string;
   name: string;
   phrase: string;
-  /** Inferred from the FOLIO library and user reports, not lab-tested. */
+  /** 基于 FOLIO 库与使用经验推断，非实验室实测。 */
   model: string;
   modelNote: string;
 }
@@ -54,7 +55,7 @@ export const styleOptions: StyleOption[] = [
   },
 ];
 
-interface Composition {
+export interface Composition {
   ratio: string;
   layout: string;
 }
@@ -62,29 +63,70 @@ interface Composition {
 export const NO_TEXT_RULE = "画面中不要出现任何文字、字母、数字、logo 或水印。";
 export const ANTI_SLOP_RULE = "避免紫色渐变、塑料质感、过度锐化和过饱和的“AI 大片感”。";
 
-/** Where the base image sits in each template/scene, so the prompt asks for the right framing. */
+/** 组装角色参考图一致性指令。 */
+export function characterRefLine(hasCharRef?: boolean, characterNote?: string): string {
+  const note = (characterNote ?? "").trim();
+  if (!hasCharRef && !note) return "";
+  if (hasCharRef && note) {
+    return `角色参考：请严格以附带的角色参考图为准（${note}），保持人物五官、发型、服装配色与核心识别特征高度一致，仅根据故事情节演绎对应的表情、动作与光影。`;
+  }
+  if (hasCharRef) {
+    return "角色参考：请严格以附带的角色参考图为准，保持人物五官、发型、服装配色与核心识别特征高度一致，仅根据故事情节演绎对应的表情、动作与光影。";
+  }
+  return `角色设定：${note}，保持人物辨识度清晰、表情与动作贴合故事氛围。`;
+}
+
+/** 按模板和具体尺寸给出底图构图与留白方向，确保文字区与平台安全区不冲突。 */
 export function composition(template: TemplateId, scene: SceneId): Composition {
-  const full = { wechat: "2.35:1 宽横图", xhs: "3:4 竖图", bili: "16:9 横图" }[scene];
+  const spec = scenes[scene];
+  const fullRatio =
+    spec.orientation === "wide"
+      ? `${spec.sizeLabel} 宽横图`
+      : spec.orientation === "portrait"
+        ? `${spec.sizeLabel} 竖图`
+        : `${spec.sizeLabel} 横图`;
+  const hasBottomBand = !!(spec.obscured && spec.obscured.x === 0);
+
   switch (template) {
     case "fullbleed":
-      return scene === "xhs"
-        ? { ratio: full, layout: "主体放在画面上半部分，下方约45%保持干净留白（纯色或极淡纹理），用于后期放标题" }
-        : { ratio: full, layout: "主体放在画面右侧，左侧约50%保持干净留白（纯色或极淡纹理），用于后期放标题" };
+      if (spec.orientation === "portrait") {
+        return hasBottomBand
+          ? {
+              ratio: fullRatio,
+              layout: "主体放在画面中下部（避开最底边 18% 遮挡区），顶部约 42% 保持干净留白或柔和纯色空间，用于放置主标题",
+            }
+          : {
+              ratio: fullRatio,
+              layout: "主体放在画面上半部分，下方约 45% 保持干净留白（纯色或极淡纹理），用于后期放标题",
+            };
+      }
+      return {
+        ratio: fullRatio,
+        layout: hasBottomBand
+          ? "主体放在画面右侧偏中上位置，左侧约 50% 保持干净留白用于放标题，底边约 18% 避免出现关键主体或人脸"
+          : "主体放在画面右侧，左侧约 50% 保持干净留白（纯色或极淡纹理），用于后期放标题",
+      };
     case "split":
       return {
-        ratio: { wechat: "4:3 横图", xhs: "4:3 横图", bili: "1:1 方图" }[scene],
+        ratio: spec.orientation === "landscape" ? "1:1 方图" : "4:3 横图",
         layout: "主体居中，四周保留少量边距，背景简洁不杂乱",
       };
     case "notes":
-      return { ratio: "1:1 方图", layout: "单个小插画，主体居中，纯白或纸色背景，没有背景场景，便于融合到卡片里" };
+      return {
+        ratio: "1:1 方图",
+        layout: "单个小插画，主体居中，纯白或纸色背景，没有背景场景，便于融合到卡片里",
+      };
     case "series":
       return {
-        ratio: scene === "xhs" ? "16:9 横图" : "1:1 方图",
+        ratio: spec.orientation === "portrait" ? "16:9 横图" : "1:1 方图",
         layout: "一个角色或主视觉，主体靠下居中，背景简洁，适合每期替换",
       };
     case "editorial":
     default:
-      return { ratio: scene === "xhs" ? "4:3 横图" : "3:4 竖图", layout: "主体居中，像杂志内页的配图，背景简洁" };
+      return {
+        ratio: spec.orientation === "portrait" ? "4:3 横图" : "3:4 竖图",
+        layout: "主体居中，像杂志内页的配图，背景简洁",
+      };
   }
 }
 
@@ -93,6 +135,8 @@ export interface BasePromptInput {
   template: TemplateId;
   style: string;
   subject: string;
+  hasCharRef?: boolean;
+  characterNote?: string;
 }
 
 export interface BasePrompt {
@@ -102,17 +146,74 @@ export interface BasePrompt {
   ratio: string;
 }
 
-export function buildBasePrompt({ scene, template, style, subject }: BasePromptInput): BasePrompt {
+export function buildBasePrompt({ scene, template, style, subject, hasCharRef, characterNote }: BasePromptInput): BasePrompt {
   const s = styleOptions.find((o) => o.id === style) ?? styleOptions[0];
   const c = composition(template, scene);
-  const topic = subject.trim() || "【在这里写画面主题，例如：一杯水里漂着几块冰】";
+  const platform = platformOf(scene);
+  const topic = subject.trim() || "【在这里写大概故事或画面内容，例如：一杯水里漂着几块冰】";
+  const charLine = characterRefLine(hasCharRef, characterNote);
   const prompt = [
     `${s.phrase}。`,
-    `画面内容：${topic}。`,
+    `平台调性（${platform.name}）：${platform.tone}。`,
+    `故事与画面内容：${topic}。`,
+    charLine,
     `构图：${c.layout}。`,
     `比例：${c.ratio}。`,
     NO_TEXT_RULE,
     ANTI_SLOP_RULE,
-  ].join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
   return { prompt, model: s.model, modelNote: s.modelNote, ratio: c.ratio };
+}
+
+export interface DirectCoverPromptInput {
+  scene: SceneId;
+  stylePhrase: string;
+  styleCredit?: string;
+  subject: string;
+  title: string;
+  hasCharRef?: boolean;
+  characterNote?: string;
+  /** 为 true 时，如果当前平台有多个尺寸（如 B站 16:9/4:3/3:4），一次输出全部尺寸的套图指令。 */
+  allPlatformSizes?: boolean;
+}
+
+/** 生成给 GPT / 即梦 直接出完整带字封面的设计总监指令（只需提供故事与角色参考图）。 */
+export function buildDirectCoverPrompt({
+  scene,
+  stylePhrase,
+  styleCredit,
+  subject,
+  title,
+  hasCharRef,
+  characterNote,
+  allPlatformSizes = false,
+}: DirectCoverPromptInput): string {
+  const platform = platformOf(scene);
+  const targetScenes = allPlatformSizes ? platform.scenes.map((id) => scenes[id]) : [scenes[scene]];
+  const story = subject.trim() || "【在这里写大概故事或本期核心冲突】";
+  const titleHint = title.trim();
+  const charLine = characterRefLine(hasCharRef, characterNote);
+
+  const sizeLines = targetScenes.map((sp, i) => {
+    const prefix = targetScenes.length > 1 ? `${i + 1}. ` : "";
+    return `${prefix}${sp.name}（${sp.sizeLabel}，${sp.width}×${sp.height}）：${sp.note}`;
+  });
+
+  return [
+    `请作为「${platform.name}」资深视觉与封面设计师，根据以下故事与风格直接设计并生成封面。`,
+    `【平台调性】${platform.tone}。`,
+    `【视觉画风】${stylePhrase}${styleCredit ? `（风格参考：${styleCredit}，仅借鉴画风笔触与色彩，不照搬原作构图与文字）` : ""}。`,
+    `【大概故事】${story}。`,
+    charLine ? `【${charLine.split("：")[0]}】${charLine.split("：").slice(1).join("：")}` : "",
+    titleHint
+      ? `【封面文字】参考主标题「${titleHint}」。请严格按${platform.name}规则优化字数与断行：${platform.titleGuide}。`
+      : `【封面文字】请根据上面的故事自动提炼高点击封面文案（严禁写成流水账长标题）：${platform.titleGuide}。`,
+    `【排版与安全区】${platform.designRule}。`,
+    `【输出尺寸】\n${sizeLines.join("\n")}`,
+    `【出图要求】中文汉字必须清晰准确无错别字；背景复杂处用柔和暗角或浅色留白托底，禁止廉价发光字与粗黑描边；${ANTI_SLOP_RULE}`,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 }
