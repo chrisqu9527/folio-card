@@ -125,6 +125,21 @@ export const platforms: Record<PlatformId, PlatformProfile> = {
       libraryNos: ["370", "452", "354", "122", "073", "174", "320", "243", "604", "687", "083", "372"],
     },
   },
+  youtube: {
+    id: "youtube",
+    name: "YouTube",
+    short: "YouTube",
+    scenes: ["youtube"],
+    tone: "85 条实证高倍率爆款审美：纯黑压暗背景 + 贴脸特写 + 正红高亮数字，或 90% 纯白白板/红蓝地缘证据图，0.5 秒手机缩略图可读",
+    titleGuide: "0–4 个英文词（高震撼画面可 0 字），用倒计时/反常识反差与原标题形成信息差，严禁超过 5 词",
+    designRule: "16:9 横屏（1920×1080），右下角 22%×22% 严格留空避让时长角标，200px 手机缩略图下主文字与人脸一眼看清",
+    recommended: {
+      template: "fullbleed",
+      paletteId: "night",
+      titleFont: "sans",
+      libraryNos: ["370", "243", "031", "687", "292", "694", "682", "174", "012", "401", "320", "647"],
+    },
+  },
 };
 
 export const platformList: PlatformProfile[] = [
@@ -132,6 +147,7 @@ export const platformList: PlatformProfile[] = [
   platforms.xhs,
   platforms.douyin,
   platforms.channels,
+  platforms.youtube,
   platforms.wechat,
 ];
 
@@ -293,6 +309,25 @@ export const scenes: Record<SceneId, SceneSpec> = {
     },
     obscuredLabel: "底部信息区",
     note: "视频号横屏与微信转发卡片主力尺寸。构图克制清晰，文字完整留在底边 15% 安全区之上。",
+  },
+  youtube: {
+    id: "youtube",
+    platform: "youtube",
+    orientation: "landscape",
+    name: "YouTube 封面（16:9）",
+    short: "YouTube",
+    sizeLabel: "16:9",
+    width: BILI_W,
+    height: BILI_H,
+    ratioLabel: "16:9 横版",
+    obscured: {
+      x: Math.round(BILI_W * 0.78),
+      y: Math.round(BILI_H * 0.78),
+      w: Math.round(BILI_W * 0.22),
+      h: Math.round(BILI_H * 0.22),
+    },
+    obscuredLabel: "时长角标（22%安全区）",
+    note: "实证 92.9% 高倍率爆款严格避让右下角 22%×22% 区域；200px 手机缩略图 0.5 秒一眼看懂。",
   },
 };
 

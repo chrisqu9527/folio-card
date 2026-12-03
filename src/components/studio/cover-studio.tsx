@@ -5,6 +5,7 @@ import { useStudio, presetFromJson, presetToJson } from "@/lib/studio/store";
 import { templateList, palettes } from "@/lib/studio/defaults";
 import { fontList } from "@/lib/studio/fonts";
 import { platformList, platformOf, platforms, scenes } from "@/lib/studio/sizes";
+import { archetypeById, viralArchetypes } from "@/lib/studio/archetypes";
 import { buildBasePrompt, buildDirectCoverPrompt, styleOptions } from "@/lib/studio/prompt";
 import { buildLibraryPrompt } from "@/lib/studio/library";
 import { dominantColor, imageTone, renderCover, type BaseTransform } from "@/lib/studio/render";
@@ -74,6 +75,7 @@ export function CoverStudio() {
   const [error, setError] = useState<string | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const squareRef = useRef<HTMLCanvasElement>(null);
+  const feedRef = useRef<HTMLCanvasElement>(null);
   const renderId = useRef(0);
   const promptCopy = useCopy();
 
@@ -120,10 +122,12 @@ export function CoverStudio() {
   );
   const useLibrary = s.styleSource === "library" && !!libPrompt;
   const genericStyle = useMemo(() => styleOptions.find((o) => o.id === s.style) ?? styleOptions[0], [s.style]);
+  const activeArchetype = useMemo(() => archetypeById(s.archetype), [s.archetype]);
   const directPrompt = useMemo(
     () =>
       buildDirectCoverPrompt({
         scene: spec.id,
+        archetype: s.archetype,
         stylePhrase: useLibrary && entry ? `${entry.style}（${entry.excerpt}）` : genericStyle.phrase,
         styleCredit: useLibrary && entry ? `FOLIO #${entry.no}「${entry.title}」@${entry.creator.handle}` : undefined,
         subject: s.subject,
@@ -132,7 +136,7 @@ export function CoverStudio() {
         characterNote: s.characterNote,
         allPlatformSizes: s.allPlatformSizes,
       }),
-    [spec.id, useLibrary, entry, genericStyle, s.subject, s.content.title, s.hasCharRef, s.characterNote, s.allPlatformSizes],
+    [spec.id, s.archetype, useLibrary, entry, genericStyle, s.subject, s.content.title, s.hasCharRef, s.characterNote, s.allPlatformSizes],
   );
   const activePrompt = s.promptTarget === "direct" ? directPrompt : useLibrary ? libPrompt!.prompt : basePrompt.prompt;
 
@@ -183,6 +187,15 @@ export function CoverStudio() {
         sq.width = spec.safe.w;
         sq.height = spec.safe.h;
         sq.getContext("2d")!.drawImage(canvasRef.current, spec.safe.x, spec.safe.y, spec.safe.w, spec.safe.h, 0, 0, spec.safe.w, spec.safe.h);
+      }
+      // 同步绘制 200px 手机信息流模拟缩略图，便于 0.5 秒验收小图可读性。
+      const feed = feedRef.current;
+      if (feed) {
+        const fw = 400;
+        const fh = Math.round((fw * spec.height) / spec.width);
+        feed.width = fw;
+        feed.height = fh;
+        feed.getContext("2d")!.drawImage(canvasRef.current, 0, 0, fw, fh);
       }
     })();
   }, [hydrated, s.workspace, input, assets, spec]);
@@ -389,8 +402,38 @@ export function CoverStudio() {
             <section className="studio-card">
               <div className="studio-card-head">
                 <div>
-                  <strong>第一步：挑一个你想要的画风</strong>
-                  <p className="studio-note">点击大图即可切换画风，系统已按「{platform.name}」把最对味的画风排在前面。</p>
+                  <strong>第一步：选 5 大实证爆款构图原型（85 条高播样本拆解）</strong>
+                  <p className="studio-note">先定高点击构图骨架（景别占比、背景亮度、字数与安全区），再配画风皮肤。当前已选：{activeArchetype.name}（{activeArchetype.outlier}）。</p>
+                </div>
+              </div>
+              <div className="studio-archetypes" role="radiogroup" aria-label="5 大爆款构图原型">
+                {viralArchetypes.map((a) => (
+                  <button
+                    key={a.id}
+                    role="radio"
+                    aria-checked={s.archetype === a.id}
+                    className={s.archetype === a.id ? "is-on" : ""}
+                    onClick={() => {
+                      s.setArchetype(a.id);
+                      s.setTemplate(a.studioTemplate);
+                    }}
+                  >
+                    <div className="studio-arch-top">
+                      <strong>{a.name}</strong>
+                      <em>{a.outlier}</em>
+                    </div>
+                    <span>适配：{a.bestFor}</span>
+                    <small>{a.shotRule}</small>
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            <section className="studio-card">
+              <div className="studio-card-head">
+                <div>
+                  <strong>第二步：选画风皮肤（FOLIO 画风库 / 通用风格）</strong>
+                  <p className="studio-note">点击大图即可切换画面材质与氛围，系统已按「{platform.name}」把最对味的画风排在前面。</p>
                 </div>
                 <div className="studio-seg studio-seg-2 studio-compact-seg" role="tablist" aria-label="画风来源">
                   <button role="tab" aria-selected={s.styleSource === "library"} className={s.styleSource === "library" ? "is-on" : ""} onClick={() => s.setStyleSource("library")}>
@@ -438,7 +481,7 @@ export function CoverStudio() {
             <section className="studio-card">
               <div className="studio-card-head">
                 <div>
-                  <strong>第二步：复制提示词发给 GPT / 即梦</strong>
+                  <strong>第三步：复制提示词发给 GPT / 即梦</strong>
                   <p className="studio-note">
                     {s.promptTarget === "direct"
                       ? "这是一份导演构思型指令：发给 GPT 时附带你的角色参考图，它会先按你的故事构思最佳画面瞬间和短文案，再直接出图。"
@@ -867,6 +910,22 @@ export function CoverStudio() {
             {overflow && <p className="is-warn">标题太长，已在最小字号下截断。建议缩短到 20 字以内。</p>}
             {template.needsImage === "yes" && !base && <p>这个模板需要底图。现在显示的是占位色块，导出也能用，但加上底图效果更好。</p>}
             {error && <p className="is-warn">{error}</p>}
+          </div>
+
+          <div className="studio-feed-sim" aria-label="200px 手机信息流真实模拟">
+            <div className="studio-feed-card">
+              <div className="studio-feed-thumb">
+                <canvas ref={feedRef} aria-label="200px 手机缩略图预览" />
+                {spec.orientation !== "wide" && <span className="studio-feed-badge">12:34</span>}
+              </div>
+              <div className="studio-feed-meta">
+                <strong>{s.content.title.trim() || "在这里写标题"}</strong>
+                <span>{platform.name} · 200px 手机信息流真实大小</span>
+              </div>
+            </div>
+            <p className="studio-note">
+              <strong>0.5 秒体检：</strong>缩到 200px 宽时，主视觉、人物表情和大字能否一眼看清？右下角有没有被时长角标挡住？
+            </p>
           </div>
 
           {spec.safe && (

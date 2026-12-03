@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { defaultContent, defaultPreset } from "./defaults.ts";
+import type { ArchetypeId } from "./archetypes.ts";
 import type { CoverContent, Preset, SceneId, TemplateId } from "./model.ts";
 
 /** Studio choices, kept in the browser. The uploaded base image is not persisted. */
@@ -17,6 +18,8 @@ interface StudioState {
   promptMode: "distill" | "original";
   /** 工作区模式：默认先拿提示词去生图，或切到代码排字画布。 */
   workspace: "prompt" | "compose";
+  /** 85 条真实爆款封面拆解出的 5 大构图原型。 */
+  archetype: ArchetypeId;
   /** 提示词用途：只画底图（代码排字）或 GPT 直接出完整封面。 */
   promptTarget: "base" | "direct";
   /** 是否附带角色参考图上传给生图模型。 */
@@ -26,6 +29,7 @@ interface StudioState {
   /** GPT 直出模式下，是否一次输出当前平台全部尺寸（如 B站 16:9/4:3/3:4）。 */
   allPlatformSizes: boolean;
   setWorkspace: (w: "prompt" | "compose") => void;
+  setArchetype: (a: ArchetypeId) => void;
   setScene: (s: SceneId) => void;
   setTemplate: (t: TemplateId) => void;
   setContent: (patch: Partial<CoverContent>) => void;
@@ -46,6 +50,7 @@ export const useStudio = create<StudioState>()(
   persist(
     (set) => ({
       workspace: "prompt",
+      archetype: "closeup",
       scene: "bili",
       template: "fullbleed",
       content: defaultContent,
@@ -60,6 +65,7 @@ export const useStudio = create<StudioState>()(
       characterNote: "",
       allPlatformSizes: true,
       setWorkspace: (workspace) => set({ workspace }),
+      setArchetype: (archetype) => set({ archetype }),
       setScene: (scene) => set({ scene }),
       setTemplate: (template) => set({ template }),
       setContent: (patch) => set((s) => ({ content: { ...s.content, ...patch } })),

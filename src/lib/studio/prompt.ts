@@ -1,3 +1,4 @@
+import { archetypeById, type ArchetypeId } from "./archetypes.ts";
 import { platformOf, scenes } from "./sizes.ts";
 import type { SceneId, TemplateId } from "./model.ts";
 
@@ -169,6 +170,7 @@ export function buildBasePrompt({ scene, template, style, subject, hasCharRef, c
 
 export interface DirectCoverPromptInput {
   scene: SceneId;
+  archetype?: ArchetypeId;
   stylePhrase: string;
   styleCredit?: string;
   subject: string;
@@ -179,9 +181,10 @@ export interface DirectCoverPromptInput {
   allPlatformSizes?: boolean;
 }
 
-/** 生成给 GPT / 即梦 直接出完整带字封面的设计总监指令（只需提供故事与角色参考图）。 */
+/** 生成给 GPT / 即梦 直接出完整带字封面的设计总监指令（融合 85 样本实证爆款原型硬参数）。 */
 export function buildDirectCoverPrompt({
   scene,
+  archetype,
   stylePhrase,
   styleCredit,
   subject,
@@ -191,6 +194,7 @@ export function buildDirectCoverPrompt({
   allPlatformSizes = false,
 }: DirectCoverPromptInput): string {
   const platform = platformOf(scene);
+  const arch = archetype ? archetypeById(archetype) : null;
   const targetScenes = allPlatformSizes ? platform.scenes.map((id) => scenes[id]) : [scenes[scene]];
   const story = subject.trim() || "【在这里写大概故事或本期核心冲突】";
   const titleHint = title.trim();
@@ -207,18 +211,29 @@ export function buildDirectCoverPrompt({
     return `${prefix}${sp.name}（${sp.sizeLabel}，${sp.width}×${sp.height}，${orientHint}）：${sp.note}`;
   });
 
+  const archetypeBlock = arch
+    ? [
+        `【实证爆款构图原型：${arch.name}（${arch.enName}｜85样本占比 ${arch.share}，${arch.outlier}）】`,
+        `- 景别与主体占比：${arch.shotRule}`,
+        `- 色彩与布光硬指标：${arch.colorRule}`,
+        `- 构图骨架：${arch.blueprint}`,
+        `- 安全区硬指标：${arch.safeRule}`,
+      ].join("\n")
+    : "";
+
   return [
-    `请作为「${platform.name}」资深视觉总监与封面设计师，围绕下面的故事独立构思创意并直接生成封面图。不要套用死板模板，画面必须紧扣这个具体故事的戏剧冲突与情绪。`,
+    `请作为「${platform.name}」资深视觉总监与爆款封面设计师，围绕下面的故事独立构思创意并直接生成封面图。`,
+    archetypeBlock,
     `【平台调性】${platform.tone}。`,
-    `【视觉画风】${stylePhrase}${styleCredit ? `（风格参考：${styleCredit}，仅借鉴画风笔触、材质与色彩，不要照搬原作构图与文字）` : ""}。`,
+    `【画风皮肤】${stylePhrase}${styleCredit ? `（风格参考：${styleCredit}，仅借鉴笔触材质与氛围，必须严格服从上面的爆款构图原型与画幅方向）` : ""}。`,
     `【大概故事】${story}。`,
     charLine ? `【${charLine.split("：")[0]}】${charLine.split("：").slice(1).join("：")}` : "",
     titleHint
-      ? `【第一步 · 创意与文案策划】先基于这个故事构思最具点击欲的画面瞬间（明确人物微表情、动作、关键道具与色彩反差）；封面文字参考「${titleHint}」，并严格按${platform.name}规则优化字数、断行与视觉层级：${platform.titleGuide}。`
-      : `【第一步 · 创意与文案策划】先基于这个故事提炼核心冲突，想出 3 个不同切入点的封面短文案（严禁写成流水账长标题，必须符合：${platform.titleGuide}），再选出最抓人的一版，并为其设计最契合的人物微表情、动作、关键道具与环境光影。`,
-    `【第二步 · 排版与安全区】${platform.designRule}。`,
+      ? `【第一步 · 创意与文案策划】先基于这个故事构思最具点击欲的画面瞬间（明确人物微表情、动作、关键道具与色彩反差）；封面文字参考「${titleHint}」，并严格按${platform.name}与原型规则优化字数与断行：${arch ? `${arch.textRule}；信息差策略：${arch.gapRule}` : platform.titleGuide}。`
+      : `【第一步 · 创意与文案策划】先基于这个故事提炼核心冲突，想出 3 个不同切入点的短文案（严禁写成流水账长标题，必须符合：${arch ? `${arch.textRule}；信息差策略：${arch.gapRule}` : platform.titleGuide}），再选出在 200px 手机缩略图里 0.5 秒最抓人的一版执行。`,
+    `【第二步 · 平台安全区】${platform.designRule}。`,
     `【输出尺寸】\n${sizeLines.join("\n")}`,
-    `【出图要求】直接按选定的最佳创意出图；中文汉字必须清晰准确无错别字，全图文字不超过 2 种颜色，背景复杂处用柔和暗角或浅色留白托底，禁止廉价发光字与粗黑描边；${ANTI_SLOP_RULE}`,
+    `【出图要求】直接按选定的最佳创意出图；中文汉字清晰准确无错别字，全图文字不超过 2 种颜色，确保缩到 200px 手机小图依然 0.5 秒读懂；${ANTI_SLOP_RULE}`,
   ]
     .filter(Boolean)
     .join("\n\n");
