@@ -32,6 +32,8 @@ import { LibraryPicker, entryByNo, libraryImages, picksFor } from "@/components/
 import { ArchetypeDiagram } from "@/components/studio/archetype-diagram";
 import type { LayoutInput, Tone } from "@/lib/studio/model";
 
+const DEFAULT_TRANSFORM: BaseTransform = { scale: 1, offsetX: 0, offsetY: 0 };
+
 interface LoadedImage {
   img: HTMLImageElement;
   tone: Tone;
@@ -135,7 +137,8 @@ export function CoverStudio() {
   const [fontsLoading, setFontsLoading] = useState(false);
   const [base, setBase] = useState<LoadedImage | null>(null);
   const [logoImg, setLogoImg] = useState<HTMLImageElement | null>(null);
-  const [transform, setTransform] = useState<BaseTransform>({ scale: 1, offsetX: 0, offsetY: 0 });
+  // 每个尺寸各存一组缩放与位置：调 3:4 不会把 16:9、4:3 一起带歪。
+  const [transforms, setTransforms] = useState<Record<string, BaseTransform>>({});
   const [audit, setAudit] = useState<CoverAudit | null>(null);
   const [showSafe, setShowSafe] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
@@ -177,6 +180,15 @@ export function CoverStudio() {
     () => ({ scene: spec.id, template: s.template, content: s.content, preset: s.preset, hasImage: !!base, imageTone: base?.tone ?? "light" }),
     [spec.id, s.template, s.content, s.preset, base],
   );
+  const transformFor = useCallback((sceneId: string): BaseTransform => transforms[sceneId] ?? DEFAULT_TRANSFORM, [transforms]);
+  const transform = transformFor(spec.id);
+  const setTransform = (t: BaseTransform) => setTransforms((prev) => ({ ...prev, [spec.id]: t }));
+  const applyTransformToAll = () =>
+    setTransforms((prev) => {
+      const next = { ...prev };
+      for (const sid of platform.scenes) next[sid] = transform;
+      return next;
+    });
   const assets = useMemo(() => ({ base: base?.img, logo: logoImg ?? undefined, transform }), [base, logoImg, transform]);
 
   // 精选 6 个画风（默认只展 6 个，避免 583 条淹没小白）
@@ -274,7 +286,7 @@ export function CoverStudio() {
       // 自动铺到左侧画布并进入第 4 步体检导出
       const img = await loadImage(src);
       setBase({ img, tone: imageTone(img), name: "AI 生成底图" });
-      setTransform({ scale: 1, offsetX: 0, offsetY: 0 });
+      setTransforms({});
     } catch (e) {
       setGenError((e as Error).message || "生图请求失败，请检查地址、CORS 或 Key");
     } finally {
@@ -333,7 +345,7 @@ export function CoverStudio() {
           const el = multiRefs.current[sid];
           if (!el) continue;
           const mLayout = layoutWithCanvas({ ...input, scene: sid });
-          renderCover(el, mLayout, assets);
+          renderCover(el, mLayout, { ...assets, transform: transformFor(sid) });
         }
       }
     };
@@ -345,14 +357,14 @@ export function CoverStudio() {
       paint();
       setFontsLoading(false);
     });
-  }, [hydrated, input, assets, spec, s.archetype, step, platform.scenes]);
+  }, [hydrated, input, assets, spec, s.archetype, step, platform.scenes, transformFor]);
 
   async function onBaseFile(file: File | undefined | null) {
     if (!file || !file.type.startsWith("image/")) return;
     try {
       const img = await loadImage(await readFile(file));
       setBase({ img, tone: imageTone(img), name: file.name || "粘贴的图片" });
-      setTransform({ scale: 1, offsetX: 0, offsetY: 0 });
+      setTransforms({});
       setError(null);
     } catch (e) {
       setError((e as Error).message);
@@ -467,7 +479,7 @@ export function CoverStudio() {
                   className="studio-btn"
                   disabled={!!busy}
                   title="一套设计，代码自动重排出本平台所有尺寸并打包 ZIP"
-                  onClick={() => void run("bundle", () => exportPlatformBundle(input, assets))}
+                  onClick={() => void run("bundle", () => exportPlatformBundle(input, assets, transformFor))}
                 >
                   <Layers />
                   {busy === "bundle" ? "打包中…" : `全尺寸 ZIP（${platform.scenes.length}张）`}
@@ -820,6 +832,11 @@ export function CoverStudio() {
 
               {base && (
                 <div className="studio-sliders">
+                  {platform.scenes.length > 1 && (
+                    <p className="studio-note">
+                      正在调整 <strong>{spec.sizeLabel}</strong>，只影响这一个尺寸；其他尺寸在下方预览里点一下再调。
+                    </p>
+                  )}
                   <label>
                     放大 <input type="range" min={1} max={2.5} step={0.01} value={transform.scale} onChange={(e) => setTransform({ ...transform, scale: +e.target.value })} />
                   </label>
@@ -830,6 +847,12 @@ export function CoverStudio() {
                     上下 <input type="range" min={-1} max={1} step={0.01} value={transform.offsetY} onChange={(e) => setTransform({ ...transform, offsetY: +e.target.value })} />
                   </label>
                   <div className="studio-row">
+                    {platform.scenes.length > 1 && (
+                      <button className="studio-btn" onClick={applyTransformToAll} title="把当前尺寸的缩放和位置套到本平台全部尺寸">
+                        <Layers />
+                        套用到全部尺寸
+                      </button>
+                    )}
                     <button className="studio-btn" onClick={() => s.setPreset({ accent: dominantColor(base.img) })}>
                       <Pipette />
                       提取底图主色
@@ -872,7 +895,7 @@ export function CoverStudio() {
                   {busy === "export" ? "正在导出…" : spec.safe ? "下载头条图 + 1:1 方图" : `下载当前 ${spec.sizeLabel} PNG`}
                 </button>
                 {platform.scenes.length > 1 && (
-                  <button className="studio-btn" disabled={!!busy} onClick={() => void run("bundle", () => exportPlatformBundle(input, assets))}>
+                  <button className="studio-btn" disabled={!!busy} onClick={() => void run("bundle", () => exportPlatformBundle(input, assets, transformFor))}>
                     <Layers />
                     {busy === "bundle" ? "正在重排打包…" : `一键导出 ${platform.name} 全尺寸（${platform.scenes.map((id) => scenes[id].sizeLabel).join(" + ")} ZIP）`}
                   </button>

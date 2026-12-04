@@ -102,7 +102,8 @@ export function auditCover(
     typeof measuredBgLuminance === "number"
       ? contrastFromLuminance(luminance(effectiveFg), measuredBgLuminance)
       : contrastRatio(effectiveFg, realBg);
-  const sampleNote = typeof measuredBgLuminance === "number" ? "（实测标题下方像素）" : "";
+  const sampleNote =
+    typeof measuredBgLuminance === "number" ? "（实测标题下方像素）" : input.hasImage ? "（按预设配色估算，未测实际画面）" : "";
   const contrastItem: AuditItem =
     cr >= 4.5
       ? { id: "contrast", label: "色彩对比度", status: "pass", detail: `对比度 ${cr.toFixed(1)}:1${sampleNote}，手机小图清晰锐利` }

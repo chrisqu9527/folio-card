@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { defaultContent, defaultPreset } from "./defaults.ts";
-import type { ArchetypeId } from "./archetypes.ts";
+import { archetypeById, type ArchetypeId } from "./archetypes.ts";
 import type { CoverContent, Preset, SceneId, TemplateId } from "./model.ts";
 
 /** Studio choices, kept in the browser. The uploaded base image is not persisted. */
@@ -46,15 +46,23 @@ interface StudioState {
   setAllPlatformSizes: (v: boolean) => void;
 }
 
+/** 首次进入工坊默认选中的原型；画布的模板、配色、字体从它派生，保证第一眼看到的就是这个原型。 */
+const DEFAULT_ARCHETYPE: ArchetypeId = "closeup";
+
+function presetForArchetype(id: ArchetypeId, base: Preset): Preset {
+  const arch = archetypeById(id);
+  return { ...base, ...arch.studioPreset.palette, titleFont: arch.studioPreset.titleFont };
+}
+
 export const useStudio = create<StudioState>()(
   persist(
     (set) => ({
       workspace: "prompt",
-      archetype: "closeup",
+      archetype: DEFAULT_ARCHETYPE,
       scene: "bili",
-      template: "fullbleed",
+      template: archetypeById(DEFAULT_ARCHETYPE).studioPreset.template,
       content: defaultContent,
-      preset: defaultPreset,
+      preset: presetForArchetype(DEFAULT_ARCHETYPE, defaultPreset),
       style: "minimal",
       subject: "",
       styleSource: "library",
@@ -83,7 +91,7 @@ export const useStudio = create<StudioState>()(
     }),
     {
       name: "folio-studio",
-      version: 4,
+      version: 5,
       migrate: (persisted: unknown, version: number) => {
         const st = (persisted && typeof persisted === "object" ? { ...(persisted as Record<string, unknown>) } : {}) as Record<string, unknown>;
         if (version < 4) {
@@ -93,6 +101,16 @@ export const useStudio = create<StudioState>()(
             st.content = { ...defaultContent };
           }
           st.promptTarget = "base";
+        }
+        if (version < 5) {
+          // 旧默认：选中了原型但画布还是米色「全幅留白」默认配色。没改过配色的，按所选原型对齐。
+          const p = st.preset as Partial<Preset> | undefined;
+          const untouched = !p || (p.paper === defaultPreset.paper && p.ink === defaultPreset.ink && p.accent === defaultPreset.accent);
+          if (untouched) {
+            const id = (st.archetype as ArchetypeId | undefined) ?? DEFAULT_ARCHETYPE;
+            st.preset = presetForArchetype(id, { ...defaultPreset, ...(p ?? {}) });
+            st.template = archetypeById(id).studioPreset.template;
+          }
         }
         return st as unknown as StudioState;
       },
