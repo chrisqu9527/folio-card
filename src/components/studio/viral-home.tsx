@@ -10,6 +10,226 @@ import { ArchetypeDiagram } from "@/components/studio/archetype-diagram";
  * 现代时尚暗黑画廊风「爆款封面」产品首页（cover.chrisqulab.com/）
  * 100% 原创矢量构图示意（0 外链依赖、国内秒开、0 第三方版权风险）+ 真实百万播放数据拆解与外链。
  */
+/** 首页展示用的真实 2K 高清封面成品卡（100% 原创无版权、本地 WebP 秒开 + 对应平台真实爆款排字覆层）。 */
+type CoverOverlayStyle =
+  | "cinema"
+  | "wechat-split"
+  | "bili-tech"
+  | "bili-science"
+  | "bili-politics"
+  | "bili-doc"
+  | "bili-classic"
+  | "xhs"
+  | "douyin";
+
+function ShowcaseCover({
+  src,
+  alt,
+  headline,
+  subline,
+  variant = "cinema",
+  compact = false,
+}: {
+  src: string;
+  alt: string;
+  headline: string;
+  subline?: string;
+  variant?: CoverOverlayStyle;
+  compact?: boolean;
+}) {
+  return (
+    <div className={`vh-real-cover is-${variant} ${compact ? "is-compact" : ""}`}>
+      <img src={src} alt={alt} loading="eager" decoding="async" />
+      <div className="vh-real-ov" aria-hidden="true">
+        {variant === "wechat-split" && (
+          <div className="vh-ov-wx">
+            {subline && <small>{subline}</small>}
+            <strong>{headline}</strong>
+          </div>
+        )}
+        {variant === "bili-tech" && (
+          <div className="vh-ov-tech">
+            <span>能跑</span>
+            <span>AI</span>
+          </div>
+        )}
+        {variant === "bili-science" && (
+          <div className="vh-ov-sci">
+            <strong>{headline}</strong>
+            {subline && <em>{subline}</em>}
+          </div>
+        )}
+        {variant === "bili-doc" && (
+          <div className="vh-ov-doc">
+            <strong>{headline}</strong>
+            {subline && <em>{subline}</em>}
+          </div>
+        )}
+        {variant === "bili-classic" && (
+          <div className="vh-ov-classic">
+            <strong>{headline}</strong>
+          </div>
+        )}
+        {variant === "bili-politics" && (
+          <div className="vh-ov-pol">
+            {subline && <small>{subline}</small>}
+            <strong>{headline}</strong>
+          </div>
+        )}
+        {variant === "xhs" && (
+          <div className="vh-ov-xhs">
+            {subline && <small>{subline}</small>}
+            <strong>{headline}</strong>
+          </div>
+        )}
+        {variant === "douyin" && (
+          <div className="vh-ov-dy">
+            <strong>{headline}</strong>
+            {subline && <em>{subline}</em>}
+          </div>
+        )}
+        {variant === "cinema" && (
+          <div className="vh-ov-cinema">
+            <strong>{headline}</strong>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const ARCHETYPE_REAL_COVER: Record<string, { src: string; headline: string; subline?: string; variant: CoverOverlayStyle }> = {
+  closeup: { src: "/showcase/bili-doc.webp", headline: "治好了我的\n精神内耗", subline: "人物纪实", variant: "bili-doc" },
+  spectacle: { src: "/showcase/bili-yueyanglou.webp", headline: "跌落谷底", variant: "cinema" },
+  evidence: { src: "/showcase/bili-science.webp", headline: "管子里的水", subline: "为啥螺旋下流？", variant: "bili-science" },
+  split50: { src: "/showcase/bili-politics.webp", headline: "全球变局", subline: "国际观察", variant: "bili-politics" },
+  typography: { src: "/showcase/bili-tech.webp", headline: "能跑 AI", variant: "bili-tech" },
+};
+
+const EXAMPLE_REAL_COVER: Record<string, { src: string; variant: CoverOverlayStyle; subline?: string }> = {
+  "bili-history": { src: "/showcase/bili-yueyanglou.webp", variant: "cinema" },
+  "ai-closeup": { src: "/showcase/xhs-ai-24m.webp", variant: "xhs", subline: "AI 观察" },
+  "xhs-finance": { src: "/showcase/douyin-effort.webp", variant: "douyin", subline: "商业思维" },
+};
+
+const REAL_SHOWCASE_WALL: {
+  id: string;
+  platform: string;
+  domain: string;
+  archetype: ArchetypeId;
+  scene: "wechat" | "bili" | "xhs" | "douyin34";
+  src: string;
+  variant: CoverOverlayStyle;
+  headline: string;
+  subline?: string;
+  why: string;
+}[] = [
+  {
+    id: "sc-wechat-cli",
+    platform: "公众号 2.35:1",
+    domain: "左文右图杂志实拍",
+    archetype: "wx-editorial",
+    scene: "wechat",
+    src: "/showcase/wechat-cli.webp",
+    variant: "wechat-split",
+    headline: "抖音开放官方 CLI，\n一行命令接管运营",
+    subline: "AI 实战 · 深度测评",
+    why: "左侧 58% 纯白留白排重点色标题，右侧 42% 实拍电脑与咖啡完美落入 1:1 次条安全区。",
+  },
+  {
+    id: "sc-bili-yueyang",
+    platform: "B站 16:9",
+    domain: "历史人文 · 电影奇观",
+    archetype: "spectacle",
+    scene: "bili",
+    src: "/showcase/bili-yueyanglou.webp",
+    variant: "cinema",
+    headline: "跌落谷底",
+    why: "巨浪孤楼占 85% + 极小红衣背影比例尺，顶部暗云排 4 字大标，右下角自然暗部避让时长。",
+  },
+  {
+    id: "sc-bili-tech",
+    platform: "B站 16:9",
+    domain: "数码科技 · 居中硬件",
+    archetype: "typography",
+    scene: "bili",
+    src: "/showcase/bili-tech.webp",
+    variant: "bili-tech",
+    headline: "能跑 AI",
+    why: "纯黑影棚居中 80 年代复古电脑 + 左右对称巨型大字，0.5 秒极强年代反差感。",
+  },
+  {
+    id: "sc-bili-sci",
+    platform: "B站 16:9",
+    domain: "硬核科普 · 微距奇观",
+    archetype: "evidence",
+    scene: "bili",
+    src: "/showcase/bili-science.webp",
+    variant: "bili-science",
+    headline: "管子里的水",
+    subline: "为啥螺旋下流？",
+    why: "右侧发光圆框放大物理奇观，左侧纯暗区放白黄撞色直问，科普区点击率极稳。",
+  },
+  {
+    id: "sc-bili-doc",
+    platform: "B站 16:9",
+    domain: "纪实人物 · 故事张力",
+    archetype: "closeup",
+    scene: "bili",
+    src: "/showcase/bili-doc.webp",
+    variant: "bili-doc",
+    headline: "回村三天\n治好了我的\n精神内耗",
+    why: "低饱和老屋背景配右侧真诚人物半身像，左侧明黄黑边故事标题代入感拉满。",
+  },
+  {
+    id: "sc-bili-classic",
+    platform: "B站 16:9",
+    domain: "名著影视 · 竖排书脊",
+    archetype: "spectacle",
+    scene: "bili",
+    src: "/showcase/bili-classic.webp",
+    variant: "bili-classic",
+    headline: "红楼深读",
+    why: "最左侧 18% 纯黑垂直书脊排白色竖排片名，右侧 82% 柔光电影静帧绝不遮脸。",
+  },
+  {
+    id: "sc-bili-pol",
+    platform: "B站 16:9",
+    domain: "时政商业 · 档案月刊",
+    archetype: "split50",
+    scene: "bili",
+    src: "/showcase/bili-politics.webp",
+    variant: "bili-politics",
+    headline: "全球新变局",
+    subline: "深度观察 · 月刊",
+    why: "红黑压迫底 + 几何红线 + 黑白历史档案照，一眼建立专业深度观察频道气质。",
+  },
+  {
+    id: "sc-xhs-ai",
+    platform: "小红书 3:4",
+    domain: "AI 干货 · 杂志静物",
+    archetype: "typography",
+    scene: "xhs",
+    src: "/showcase/xhs-ai-24m.webp",
+    variant: "xhs",
+    headline: "普通人用 AI\n只剩 24 个月",
+    subline: "AI 观察 · 必看",
+    why: "上方 45% 米白纸感留白排清晰大字，下方玻璃沙漏直观隐喻时间窗口，高明度极吸睛。",
+  },
+  {
+    id: "sc-dy-effort",
+    platform: "抖音 3:4",
+    domain: "商业认知 · 暗黑隐喻",
+    archetype: "typography",
+    scene: "douyin34",
+    src: "/showcase/douyin-effort.webp",
+    variant: "douyin",
+    headline: "你的努力\n正在加速贬值",
+    subline: "别用战术勤奋掩盖方向懒惰",
+    why: "深海蓝黑压暗底 + 碎裂金色齿轮时钟，中上部排高对比大字，底部 20% 纯黑避让文案区。",
+  },
+];
+
 export function ViralCoverHome() {
   const [platformFilter, setPlatformFilter] = useState<"all" | "B站" | "YouTube">("all");
   const [filter, setFilter] = useState<"all" | ArchetypeId>("all");
@@ -111,24 +331,24 @@ export function ViralCoverHome() {
             </div>
           </div>
 
-          <div className="vh-hero-stage" aria-label="爆款封面构图骨架展示">
+          <div className="vh-hero-stage" aria-label="全平台真实爆款封面成品展示">
             <div className="vh-stage-main">
-              <ArchetypeDiagram archetype="closeup" headline="只剩 24 个月" />
-              <span className="vh-chip-dark">贴脸情绪特写 · 占 42%</span>
-              <span className="vh-chip-red">右下角留空</span>
+              <ShowcaseCover src="/showcase/bili-yueyanglou.webp" alt="B站电影奇观大片封面案例" headline="跌落谷底" variant="cinema" />
+              <span className="vh-chip-dark">B站 16:9 · 电影奇观大片</span>
+              <span className="vh-chip-red">右下角留空 · 2K 实测</span>
             </div>
             <div className="vh-stage-sub-row">
               <div className="vh-stage-sub">
-                <ArchetypeDiagram archetype="spectacle" headline="跌落谷底" showSafe={false} />
-                <span className="vh-chip-dark">电影奇观 · 占 28%</span>
+                <ShowcaseCover src="/showcase/wechat-cli.webp" alt="公众号左文右图实拍封面案例" headline="抖音开放 CLI" subline="AI 实战" variant="wechat-split" compact />
+                <span className="vh-chip-dark">公众号 · 左文右图</span>
               </div>
               <div className="vh-stage-sub">
-                <ArchetypeDiagram archetype="evidence" headline="才刚开始" showSafe={false} />
-                <span className="vh-chip-dark">证据图表 · 占 16%</span>
+                <ShowcaseCover src="/showcase/bili-tech.webp" alt="B站数码影棚居中封面案例" headline="能跑 AI" variant="bili-tech" compact />
+                <span className="vh-chip-dark">数码 · 影棚居中</span>
               </div>
               <div className="vh-stage-sub">
-                <ArchetypeDiagram archetype="split50" headline="2025 vs 2026" showSafe={false} />
-                <span className="vh-chip-dark">50-50 分屏 · 占 8%</span>
+                <ShowcaseCover src="/showcase/bili-science.webp" alt="B站硬核科普微距封面案例" headline="管子里的水" subline="为啥螺旋下流？" variant="bili-science" compact />
+                <span className="vh-chip-dark">科普 · 微距奇观</span>
               </div>
             </div>
           </div>
@@ -244,15 +464,20 @@ export function ViralCoverHome() {
             <article className="vh-compare-card is-good">
               <div className="vh-compare-top">
                 <span className="vh-badge-good">✓ 套用 FOLIO 爆款骨架</span>
-                <span className="vh-compare-meta">头部封面的常见做法</span>
+                <span className="vh-compare-meta">2K 实测成品 · 0.5 秒一眼看懂</span>
               </div>
               <div className="vh-compare-visual">
-                <ArchetypeDiagram archetype="closeup" headline="只剩 24 个月" />
+                <ShowcaseCover
+                  src="/showcase/bili-doc.webp"
+                  alt="套用 FOLIO 爆款骨架的人物纪实封面实测成品"
+                  headline={"回村三天\n治好了我的\n精神内耗"}
+                  variant="bili-doc"
+                />
               </div>
               <ul className="vh-compare-list">
-                <li>人物占近一半画面、背景压暗，拇指大也看得清表情</li>
-                <li>只放几个高对比大字，和标题配合着留悬念</li>
-                <li>右下角空出来；换平台尺寸时自动重排，不会被挡</li>
+                <li>右侧真实人物占 40% 画面，左侧压暗背景一眼抓重点</li>
+                <li>只放高对比大字故事钩子，缩到 200px 手机小图依然清晰</li>
+                <li>右下角自然留空；换平台尺寸时代码自动重排，绝不被挡</li>
               </ul>
             </article>
           </div>
@@ -317,24 +542,31 @@ export function ViralCoverHome() {
             </a>
           </div>
           <div className="vh-arch-grid">
-            {viralArchetypes.map((a) => (
-              <button key={a.id} className="vh-arch-card" onClick={() => applyArchetypeInStudio(a.id)}>
-                <div className="vh-arch-media">
-                  <ArchetypeDiagram archetype={a.id} />
-                  <span className="vh-arch-stat">{a.outlier}</span>
-                </div>
-                <div className="vh-arch-info">
-                  <div className="vh-arch-title">
-                    <strong>{a.name}</strong>
-                    <span>{a.share}</span>
+            {viralArchetypes.map((a) => {
+              const real = ARCHETYPE_REAL_COVER[a.id];
+              return (
+                <button key={a.id} className="vh-arch-card" onClick={() => applyArchetypeInStudio(a.id)}>
+                  <div className="vh-arch-media">
+                    {real ? (
+                      <ShowcaseCover src={real.src} alt={a.name} headline={real.headline} subline={real.subline} variant={real.variant} compact />
+                    ) : (
+                      <ArchetypeDiagram archetype={a.id} />
+                    )}
+                    <span className="vh-arch-stat">{a.outlier}</span>
                   </div>
-                  <p>{a.bestFor}</p>
-                  <span className="vh-arch-go">
-                    套用此原型 <ArrowRight />
-                  </span>
-                </div>
-              </button>
-            ))}
+                  <div className="vh-arch-info">
+                    <div className="vh-arch-title">
+                      <strong>{a.name}</strong>
+                      <span>{a.share}</span>
+                    </div>
+                    <p>{a.bestFor}</p>
+                    <span className="vh-arch-go">
+                      套用此原型 <ArrowRight />
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </section>
 
@@ -347,35 +579,82 @@ export function ViralCoverHome() {
             </div>
           </div>
           <div className="vh-demo-grid">
-            {guidedExamples.map((ex) => (
-              <article key={ex.id} className="vh-demo-card" onClick={() => tryExample(ex)}>
-                <div className="vh-demo-media">
-                  <ArchetypeDiagram archetype={ex.archetype} headline={ex.coverTitle} />
-                  <div className="vh-demo-ratios">
-                    {ex.ratios.map((r) => (
-                      <span key={r}>{r}</span>
-                    ))}
+            {guidedExamples.map((ex) => {
+              const exCover = EXAMPLE_REAL_COVER[ex.id];
+              return (
+                <article key={ex.id} className="vh-demo-card" onClick={() => tryExample(ex)}>
+                  <div className="vh-demo-media">
+                    {exCover ? (
+                      <ShowcaseCover src={exCover.src} alt={ex.title} headline={ex.coverTitle} subline={exCover.subline} variant={exCover.variant} compact />
+                    ) : (
+                      <ArchetypeDiagram archetype={ex.archetype} headline={ex.coverTitle} />
+                    )}
+                    <div className="vh-demo-ratios">
+                      {ex.ratios.map((r) => (
+                        <span key={r}>{r}</span>
+                      ))}
+                    </div>
                   </div>
+                  <div className="vh-demo-body">
+                    <span className="vh-demo-badge">{ex.badge}</span>
+                    <h3>{ex.title}</h3>
+                    <p>{ex.desc}</p>
+                    <span className="vh-btn vh-btn-accent vh-demo-cta">
+                      一键带入工坊试玩 <ArrowRight />
+                    </span>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* 全平台实测成品画廊（9 张 2K 原创无版权成品，按各平台爆款规律实测直出） */}
+        <section id="gallery" className="vh-sec">
+          <div className="vh-sec-head">
+            <div>
+              <span className="vh-kicker">REAL 2K SHOWCASE · 公众号 / B站 / 小红书 / 抖音</span>
+              <h2>用这套规则实测做出的全平台爆款封面</h2>
+            </div>
+            <a className="vh-link-more" href="/studio">
+              去做你的同款封面 <ArrowRight />
+            </a>
+          </div>
+
+          <div className="vh-gallery">
+            {REAL_SHOWCASE_WALL.map((item) => (
+              <article key={item.id} className="vh-case">
+                <div className="vh-case-media">
+                  <ShowcaseCover src={item.src} alt={item.domain} headline={item.headline} subline={item.subline} variant={item.variant} compact />
+                  <span className="vh-chip-dark">{item.platform}</span>
+                  <span className="vh-chip-red">{item.domain}</span>
                 </div>
-                <div className="vh-demo-body">
-                  <span className="vh-demo-badge">{ex.badge}</span>
-                  <h3>{ex.title}</h3>
-                  <p>{ex.desc}</p>
-                  <span className="vh-btn vh-btn-accent vh-demo-cta">
-                    一键带入工坊试玩 <ArrowRight />
-                  </span>
+                <div className="vh-case-content">
+                  <p className="vh-case-why">{item.why}</p>
+                  <div className="vh-case-actions">
+                    <span className="vh-compare-meta">100% 原创 2K 实测成品</span>
+                    <button
+                      className="vh-btn vh-btn-ghost vh-btn-sm"
+                      onClick={() => {
+                        s.setScene(item.scene);
+                        applyArchetypeInStudio(item.archetype);
+                      }}
+                    >
+                      套用同款骨架 <ArrowRight />
+                    </button>
+                  </div>
                 </div>
               </article>
             ))}
           </div>
         </section>
 
-        {/* 全平台百万播放爆款拆解墙（原创构图示意 + 原视频外链，零版权风险） */}
-        <section id="gallery" className="vh-sec">
+        {/* 百万播放真实数据拆解参考（可筛选查看原视频） */}
+        <section className="vh-sec" aria-label="百万播放原视频拆解参考">
           <div className="vh-sec-head">
             <div>
               <span className="vh-kicker">1M+ VIRAL BREAKDOWN · B站 + YOUTUBE</span>
-              <h2>百万 / 千万播放爆款构图拆解</h2>
+              <h2>百万 / 千万播放原视频拆解参考</h2>
             </div>
             <div className="vh-tabs" role="tablist" aria-label="按平台筛选爆款">
               {(["all", "B站", "YouTube"] as const).map((pf) => (
