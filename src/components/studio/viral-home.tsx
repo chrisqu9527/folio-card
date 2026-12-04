@@ -32,7 +32,7 @@ export function ViralCoverHome() {
     s.setContent({ title: ex.coverTitle, subtitle: ex.coverSubtitle, tag: ex.coverTag, issue: "" });
     s.setHasCharRef(false);
     s.setCharacterNote("");
-    s.setPromptTarget("direct");
+    s.setPromptTarget("base");
     window.location.href = "/studio";
   }
 
@@ -42,7 +42,7 @@ export function ViralCoverHome() {
     s.setArchetype(archId);
     s.setTemplate(arch.studioPreset.template);
     s.setPreset({ ...arch.studioPreset.palette, titleFont: arch.studioPreset.titleFont });
-    s.setPromptTarget("direct");
+    s.setPromptTarget("base");
     window.location.href = "/studio";
   }
 
@@ -55,6 +55,7 @@ export function ViralCoverHome() {
           <span className="vh-brand-tag">COVER · {brand.version}</span>
         </a>
         <nav className="vh-links" aria-label="主导航">
+          <a href="#truth">为什么没流量</a>
           <a href="#archetypes">5 大原型</a>
           <a href="#examples">一键试玩</a>
           <a href="#gallery">百万爆款拆解</a>
@@ -153,6 +154,116 @@ export function ViralCoverHome() {
             <div>
               <strong>03 · 200px 红绿灯打分 + 全尺寸打包</strong>
               <span>设计一次，代码自动重排 16:9 / 4:3 / 3:4</span>
+            </div>
+          </div>
+        </section>
+
+        {/* 小白痛点共鸣与数据真相区：封面决定点击率生死线 */}
+        <section id="truth" className="vh-section vh-truth" aria-label="为什么封面决定点击率">
+          <div className="vh-truth-head">
+            <span className="vh-truth-kicker">
+              <span className="vh-dot vh-dot-red" />
+              残酷的流量真相 · 别让 10 小时心血死在最后 5 分钟
+            </span>
+            <h2>
+              你花 10 小时写稿剪片，发出去只有 <em>200 播放</em>——
+              <br />
+              不是内容不行，是根本没人点开
+            </h2>
+            <p>
+              在 B站、抖音、小红书和 YouTube 的信息流里，算法第一关不看你剪得多用心，只看<strong>曝光点击率（CTR）</strong>。
+              封面缩在手机里只有拇指大，观众划过只给 <strong>0.5 秒</strong>；点都不点，后面的干货和情绪全等于零。
+            </p>
+          </div>
+
+          <div className="vh-truth-stats">
+            <article className="vh-stat-card is-danger">
+              <strong>0.5 秒</strong>
+              <h3>手机双列里的生死窗口</h3>
+              <p>缩到 200px 宽时，第一眼看不清主体或情绪，手指就已经划走，算法立刻停止推流。</p>
+            </article>
+            <article className="vh-stat-card is-accent">
+              <strong>22.6×</strong>
+              <h3>爆款骨架 vs 日常均播</h3>
+              <p>217 条百万播放实测：跑出爆款构图的视频，平均播放量是同账号日常均播的 22.6 倍（奇观类达 28.0×）。</p>
+            </article>
+            <article className="vh-stat-card">
+              <strong>≤ 6 字</strong>
+              <h3>67% 百万爆款的字数红线</h3>
+              <p>把 15 字长标题整句糊在封面上，是新手死得最快的方式——在手机小图里根本看不清。</p>
+            </article>
+          </div>
+
+          <div className="vh-compare-grid">
+            <article className="vh-compare-card is-bad">
+              <div className="vh-compare-top">
+                <span className="vh-badge-bad">× 新手随手截帧</span>
+                <span className="vh-compare-meta">常见结局：200 播放 · CTR &lt; 2%</span>
+              </div>
+              <div className="vh-compare-visual">
+                <svg viewBox="0 0 320 180" className="arch-svg" role="img" aria-label="随手截帧导致封面翻车示意图">
+                  <rect width="320" height="180" fill="#2b2f36" />
+                  <rect x="14" y="14" width="292" height="152" fill="#3a3f47" opacity="0.65" />
+                  {/* 杂乱低对比背景块 */}
+                  <rect x="26" y="24" width="90" height="58" rx="4" fill="#4b525d" />
+                  <rect x="128" y="20" width="76" height="44" rx="4" fill="#525965" />
+                  <rect x="218" y="34" width="74" height="62" rx="4" fill="#474e59" />
+                  {/* 太小的人物剪影 */}
+                  <circle cx="158" cy="108" r="14" fill="#636b78" />
+                  <path d="M138 158 C142 132, 174 132, 178 158 Z" fill="#58606d" />
+                  {/* 堆满画面的密密麻麻长标题（低对比 + 被右下角挡住） */}
+                  <text x="20" y="54" fill="#d0d4dc" fontSize="11" fontWeight="600">
+                    深度解析为什么很多人努力了很久
+                  </text>
+                  <text x="20" y="72" fill="#c7ccd6" fontSize="11" fontWeight="600">
+                    却依然没有拿到想要的结果的底层
+                  </text>
+                  <text x="20" y="156" fill="#d8dce3" fontSize="13" fontWeight="700">
+                    干货满满建议收藏慢慢看！！
+                  </text>
+                  {/* 平台右下角时长角标直接压死文字 */}
+                  <rect x="242" y="140" width="66" height="28" rx="5" fill="#ff2e43" />
+                  <text x="275" y="158" textAnchor="middle" fill="#ffffff" fontSize="12" fontWeight="800">
+                    08:42 挡死
+                  </text>
+                </svg>
+              </div>
+              <ul className="vh-compare-list">
+                <li>把整句 15 字标题塞进封面，200px 手机小图直接糊成马赛克</li>
+                <li>人物太小、背景杂乱灰蒙蒙，0.5 秒抓不住视线</li>
+                <li>关键大字被右下角时长标、进度条或微信 1:1 裁切直接挡死</li>
+              </ul>
+            </article>
+
+            <article className="vh-compare-card is-good">
+              <div className="vh-compare-top">
+                <span className="vh-badge-good">✓ 套用 FOLIO 爆款骨架</span>
+                <span className="vh-compare-meta">百万验证：高点击率 · 一眼看懂</span>
+              </div>
+              <div className="vh-compare-visual">
+                <ArchetypeDiagram archetype="closeup" headline="只剩 24 个月" />
+              </div>
+              <ul className="vh-compare-list">
+                <li>人物贴脸占 45% + 背景压暗，拇指大也能 0.5 秒抓住眼球</li>
+                <li>只放 4 个高对比大字，和标题形成「信息差钩子」逼人点开</li>
+                <li>98.2% 避开平台遮挡与裁切线，一套设计自动出全尺寸</li>
+              </ul>
+            </article>
+          </div>
+
+          <div className="vh-truth-cta">
+            <div>
+              <strong>不用学 PS，也不用靠运气赌流量</strong>
+              <span>发片前花 3 分钟套用百万爆款骨架，先过 200px 红绿灯体检再发布。</span>
+            </div>
+            <div className="vh-truth-cta-btns">
+              <a className="vh-btn vh-btn-accent vh-btn-lg" href="/studio">
+                测测我的下条封面
+                <ArrowRight />
+              </a>
+              <a className="vh-btn vh-btn-ghost" href="#examples">
+                先点爆款例子试玩
+              </a>
             </div>
           </div>
         </section>

@@ -686,7 +686,7 @@ export function CoverStudio() {
                             title={`#${p.no} ${p.style} · ${p.title}`}
                             onClick={() => s.setLibraryNo(p.no)}
                           >
-                            <img src={p.covers[0]} alt={p.title} loading="lazy" decoding="async" />
+                            <img src={p.covers[0]} alt={p.title} loading="eager" decoding="async" />
                             <span>
                               #{p.no} · {shortStyleLabel(p.style, p.title)}
                             </span>

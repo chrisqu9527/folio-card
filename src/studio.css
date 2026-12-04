@@ -2128,3 +2128,205 @@
   font-weight: 700;
   color: rgba(244, 245, 247, 0.85);
 }
+
+/* 首页痛点共鸣与数据真相区（#truth） */
+.vh-truth {
+  display: grid;
+  gap: 28px;
+  padding: 36px;
+  border-radius: 24px;
+  border: 1px solid rgba(255, 46, 67, 0.24);
+  background:
+    radial-gradient(640px 260px at 8% 0%, rgba(255, 46, 67, 0.12), transparent 70%),
+    radial-gradient(520px 240px at 94% 100%, rgba(204, 255, 0, 0.08), transparent 70%),
+    linear-gradient(180deg, rgba(22, 24, 30, 0.94), rgba(13, 15, 19, 0.98));
+}
+.vh-truth-head {
+  display: grid;
+  gap: 12px;
+  max-width: 820px;
+}
+.vh-truth-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 46, 67, 0.4);
+  background: rgba(255, 46, 67, 0.12);
+  color: #ff8e99;
+  font-size: 12px;
+  font-weight: 700;
+}
+.vh-dot-red {
+  background: #ff2e43 !important;
+  box-shadow: 0 0 10px rgba(255, 46, 67, 0.8);
+}
+.vh-truth-head h2 {
+  margin: 0;
+  font-size: clamp(24px, 3vw, 38px);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+}
+.vh-truth-head h2 em {
+  font-style: normal;
+  color: #ff4d5f;
+}
+.vh-truth-head p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.7;
+  color: rgba(244, 245, 247, 0.74);
+}
+.vh-truth-head p strong {
+  color: #ffffff;
+}
+.vh-truth-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.vh-stat-card {
+  padding: 20px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.03);
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+.vh-stat-card strong {
+  font-size: clamp(30px, 3.2vw, 42px);
+  line-height: 1;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  color: #ffffff;
+}
+.vh-stat-card.is-danger strong {
+  color: #ff4d5f;
+}
+.vh-stat-card.is-accent strong {
+  color: #ccff00;
+}
+.vh-stat-card h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: #f4f5f7;
+}
+.vh-stat-card p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: rgba(244, 245, 247, 0.68);
+}
+.vh-compare-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.vh-compare-card {
+  padding: 18px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(11, 12, 14, 0.72);
+  display: grid;
+  gap: 14px;
+  align-content: start;
+}
+.vh-compare-card.is-bad {
+  border-color: rgba(255, 46, 67, 0.35);
+}
+.vh-compare-card.is-good {
+  border-color: rgba(204, 255, 0, 0.45);
+  box-shadow: 0 0 0 1px rgba(204, 255, 0, 0.12);
+}
+.vh-compare-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.vh-badge-bad,
+.vh-badge-good {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+}
+.vh-badge-bad {
+  background: rgba(255, 46, 67, 0.16);
+  color: #ff7a87;
+  border: 1px solid rgba(255, 46, 67, 0.4);
+}
+.vh-badge-good {
+  background: #ccff00;
+  color: #0b0c0e;
+}
+.vh-compare-meta {
+  font-size: 12px;
+  color: rgba(244, 245, 247, 0.62);
+}
+.vh-compare-visual {
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  aspect-ratio: 16 / 9;
+  background: #0b0c0e;
+}
+.vh-compare-list {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 7px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: rgba(244, 245, 247, 0.8);
+}
+.vh-compare-card.is-bad .vh-compare-list li::marker {
+  color: #ff4d5f;
+}
+.vh-compare-card.is-good .vh-compare-list li::marker {
+  color: #ccff00;
+}
+.vh-truth-cta {
+  padding: 20px 22px;
+  border-radius: 16px;
+  border: 1px solid rgba(204, 255, 0, 0.25);
+  background: rgba(204, 255, 0, 0.06);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.vh-truth-cta > div:first-child {
+  display: grid;
+  gap: 4px;
+}
+.vh-truth-cta strong {
+  font-size: 16px;
+  color: #ffffff;
+}
+.vh-truth-cta span {
+  font-size: 13px;
+  color: rgba(244, 245, 247, 0.72);
+}
+.vh-truth-cta-btns {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+@media (max-width: 900px) {
+  .vh-truth {
+    padding: 22px 16px;
+  }
+  .vh-truth-stats,
+  .vh-compare-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -70,7 +70,7 @@ export function auditCover(
         ? { id: "chars", label: "标题字数", status: "pass", detail: `${charCount} 字，符合「${arch.name}」≤${maxAllowed} 字红线` }
         : charCount <= maxAllowed + 4
           ? { id: "chars", label: "标题字数", status: "warn", detail: `${charCount} 字偏长，建议压到 ${maxAllowed} 字内，200px 小图更抓眼` }
-          : { id: "chars", label: "标题字数", status: "fail", detail: `${charCount} 字超标（红线 ≤${maxAllowed} 字），手机双列里会显拥挤` };
+          : { id: "chars", label: "标题字数", status: "fail", detail: `${charCount} 字严重超标（红线 ≤${maxAllowed} 字），手机双列会糊成一团、点击率容易腰斩` };
 
   // 2. 安全区避让检查
   let safeItem: AuditItem = { id: "safe", label: "安全区避让", status: "pass", detail: "标题未触碰平台角标或裁切边界" };
@@ -108,7 +108,7 @@ export function auditCover(
       ? { id: "contrast", label: "色彩对比度", status: "pass", detail: `对比度 ${cr.toFixed(1)}:1${sampleNote}，手机小图清晰锐利` }
       : cr >= 3
         ? { id: "contrast", label: "色彩对比度", status: "warn", detail: `对比度 ${cr.toFixed(1)}:1${sampleNote}偏弱，建议加深底色或换浅色字` }
-        : { id: "contrast", label: "色彩对比度", status: "fail", detail: `对比度仅 ${cr.toFixed(1)}:1${sampleNote}，手机端极易糊成一片` };
+        : { id: "contrast", label: "色彩对比度", status: "fail", detail: `对比度仅 ${cr.toFixed(1)}:1${sampleNote}，手机 0.5 秒滑过根本看不清字，建议加暗遮罩或换浅色字` };
 
   // 4. 底图与视觉主体检查
   const visualItem: AuditItem = input.hasImage
