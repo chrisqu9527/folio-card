@@ -345,10 +345,19 @@ export function CoverStudio() {
       const size = spec.orientation === "portrait" ? "1024x1536" : "1536x1024";
       const headers: Record<string, string> = { "Content-Type": "application/json" };
       if (apiKey.trim()) headers.Authorization = `Bearer ${apiKey.trim()}`;
+      const payload: Record<string, unknown> = {
+        model: apiModel.trim() || "seedream_5.0_lite",
+        prompt: activePrompt,
+        size,
+        ratio: spec.sizeLabel,
+        n: 1,
+      };
+      // 如果用户在第 3 步上传了角色参考图，一并透传给本机桥接走图生图锁脸
+      if (charRef?.src) payload.reference_image = charRef.src;
       const res = await fetch(`${apiBase.trim().replace(/\/+$/, "")}/images/generations`, {
         method: "POST",
         headers,
-        body: JSON.stringify({ model: apiModel.trim() || "gpt-image-1", prompt: activePrompt, size, n: 1 }),
+        body: JSON.stringify(payload),
       });
       const data = (await res.json().catch(() => ({}))) as { data?: { b64_json?: string; url?: string }[]; error?: { message?: string } };
       if (!res.ok) throw new Error(data.error?.message || `请求失败（HTTP ${res.status}）`);
@@ -1139,11 +1148,30 @@ export function CoverStudio() {
               )}
 
               <details className="studio-fold">
-                <summary>本地测试 · 直连本地 GPT / OpenAI 接口一键出图</summary>
+                <summary>本地测试 · 直连本机即梦（0 积分）/ OpenAI 接口一键出图</summary>
                 <div className="studio-fold-body">
+                  <div className="studio-row">
+                    <button
+                      type="button"
+                      className="studio-btn"
+                      onClick={() => saveLocalApi({ apiBase: "http://127.0.0.1:8788/v1", apiModel: "seedream_5.0_lite", apiKey: "" })}
+                    >
+                      一键填入：即梦 5.0 Lite（0 积分）
+                    </button>
+                    <button
+                      type="button"
+                      className="studio-btn"
+                      onClick={() => saveLocalApi({ apiBase: "http://127.0.0.1:8788/v1", apiModel: "high_aes_general_v50_flash", apiKey: "" })}
+                    >
+                      切 5.0 Flash（极速）
+                    </button>
+                  </div>
+                  <small>
+                    本机先运行 <code>node scripts/local-dreamina-bridge.mjs</code>；如上方传了「角色参考图」，点一键生成会自动走图生图锁脸。
+                  </small>
                   <label className="studio-field">
                     API Base URL
-                    <input value={apiBase} onChange={(e) => saveLocalApi({ apiBase: e.target.value })} />
+                    <input value={apiBase} onChange={(e) => saveLocalApi({ apiBase: e.target.value })} placeholder="http://127.0.0.1:8788/v1" />
                   </label>
                   <div className="studio-row">
                     <label className="studio-field">
