@@ -17,7 +17,7 @@
   flex-direction: column;
   background: var(--color-bg);
 }
-.studio svg {
+.studio svg:not(.arch-svg) {
   width: 16px;
   height: 16px;
   flex: none;
@@ -746,7 +746,7 @@
     #0b0c0e;
   color: #f4f5f7;
 }
-.vh svg {
+.vh svg:not(.arch-svg) {
   width: 16px;
   height: 16px;
   flex: none;
@@ -1389,23 +1389,26 @@
   background: #ccff00;
   color: #0b0c0e;
 }
-.studio-primary {
+.studio .studio-btn {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #f4f5f7;
+  transition: border-color 0.16s ease, background 0.16s ease, transform 0.16s ease;
+}
+.studio .studio-btn:hover:not(:disabled) {
+  border-color: rgba(204, 255, 0, 0.55);
+  background: rgba(255, 255, 255, 0.09);
+}
+.studio .studio-btn.studio-primary {
   background: #ccff00;
   color: #0b0c0e;
   border-color: #ccff00;
+  font-weight: 700;
 }
-.studio-primary:hover:not(:disabled) {
+.studio .studio-btn.studio-primary:hover:not(:disabled) {
   background: #d8ff3d;
   border-color: #d8ff3d;
-}
-.studio-btn {
-  background: rgba(255, 255, 255, 0.05);
-  border-color: rgba(255, 255, 255, 0.12);
-  transition: border-color 0.16s ease, background 0.16s ease, transform 0.16s ease;
-}
-.studio-btn:hover:not(:disabled) {
-  border-color: rgba(204, 255, 0, 0.55);
-  background: rgba(255, 255, 255, 0.09);
+  color: #0b0c0e;
 }
 .studio-seg .is-on,
 .studio-templates .is-on,
@@ -1645,6 +1648,8 @@
 }
 
 /* ── v2.1 单屏 4 步向导工作台 + 200px 红绿灯体检 + 手机端顶栏防挤压 ───────── */
+.studio svg.arch-svg,
+.vh svg.arch-svg,
 .arch-svg {
   width: 100%;
   height: 100%;
@@ -2059,13 +2064,67 @@
   .studio-workspace {
     grid-template-columns: 1fr;
   }
+  /* 手机端把 4 步向导操作区置顶，单手立刻填主题选原型，无需滑到最底 */
   .studio-wizard-col {
+    order: -1;
     border-left: 0;
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     max-height: none;
     position: static;
   }
   .studio-preview-col {
     padding: 16px 14px;
   }
+}
+
+/* 未填主题拦截提示与第 4 步全尺寸并排预览 */
+.studio-empty-prompt {
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px dashed rgba(204, 255, 0, 0.45);
+  background: rgba(204, 255, 0, 0.05);
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+.studio-empty-prompt strong {
+  color: #fff;
+}
+.studio-multi-preview {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.03);
+}
+.studio-multi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 8px;
+  align-items: end;
+}
+.studio-multi-grid button {
+  padding: 5px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #0b0c0e;
+  display: grid;
+  gap: 5px;
+  cursor: pointer;
+}
+.studio-multi-grid button.is-on {
+  border-color: #ccff00;
+  box-shadow: 0 0 0 1px #ccff00;
+}
+.studio-multi-grid canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 4px;
+}
+.studio-multi-grid span {
+  font-size: 11px;
+  font-weight: 700;
+  color: rgba(244, 245, 247, 0.85);
 }

@@ -168,9 +168,11 @@ export function buildBasePrompt({ scene, template, style, subject, hasCharRef, c
   return { prompt, model: s.model, modelNote: s.modelNote, ratio: c.ratio };
 }
 
-/** 清洗标点：去掉双句号、首尾多余标点与截断省略号，确保喂给生图模型的指令绝对纯净。 */
+/** 清洗标点：去掉双句号、未闭合截断括号与省略号，确保喂给生图模型的指令绝对纯净。 */
 export function cleanPromptText(text: string): string {
   return text
+    .replace(/[（(][^）)\n]*$/gm, "")
+    .replace(/[（(]([^）)\n]*)(?=[。\n])/g, "")
     .replace(/[。\.]{2,}/g, "。")
     .replace(/…+/g, "")
     .replace(/[，,]\s*。/g, "。")

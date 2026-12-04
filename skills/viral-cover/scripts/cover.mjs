@@ -1,10 +1,14 @@
 #!/usr/bin/env node
 /**
  * FOLIO 爆款封面 Skill 命令行入口：
- * 直接复用 src/lib/studio/ 下的原型、尺寸与纯净提示词构建函数，保证 Skill 与网站 100% 同源。
+ * 直接复用 src/lib/studio/ 下的原型、尺寸、排版、红绿灯体检与纯净提示词逻辑，
+ * 保证 Skill 与网站 100% 同源。
  */
-import { viralArchetypes } from "../../../src/lib/studio/archetypes.ts";
-import { sceneList, scenes } from "../../../src/lib/studio/sizes.ts";
+import { archetypeById, viralArchetypes } from "../../../src/lib/studio/archetypes.ts";
+import { auditCover } from "../../../src/lib/studio/audit.ts";
+import { defaultPreset } from "../../../src/lib/studio/defaults.ts";
+import { layoutCover } from "../../../src/lib/studio/layout.ts";
+import { platformOf, sceneList, scenes } from "../../../src/lib/studio/sizes.ts";
 import { buildDirectCoverPrompt, buildBasePrompt } from "../../../src/lib/studio/prompt.ts";
 
 const args = process.argv.slice(2);
@@ -13,6 +17,13 @@ function getFlag(name, fallback = "") {
   return i >= 0 && args[i + 1] && !args[i + 1].startsWith("--") ? args[i + 1] : fallback;
 }
 const hasFlag = (name) => args.includes(name);
+
+/** Node 端字体宽度近似测量（与单元测试一致：中文 1em，ASCII 0.5em）。 */
+const nodeMeasure = (text, size) => {
+  let w = 0;
+  for (const ch of text) w += ch.charCodeAt(0) < 128 ? size * 0.5 : size;
+  return w;
+};
 
 if (hasFlag("--list") || args.length === 0) {
   console.log("=== 5 大爆款构图原型 ===");
@@ -39,6 +50,31 @@ const style = getFlag("--style", "克制的电影感自然光影");
 const hasCharRef = hasFlag("--char-ref");
 const characterNote = getFlag("--char-note", "");
 const baseOnly = hasFlag("--base-only");
+
+if (hasFlag("--audit")) {
+  const arch = archetypeById(archetype);
+  const platform = platformOf(scene);
+  const targetScenes = hasFlag("--all-sizes") ? platform.scenes : [scene];
+  const preset = { ...defaultPreset, ...arch.studioPreset.palette, titleFont: arch.studioPreset.titleFont };
+  for (const sid of targetScenes) {
+    const input = {
+      scene: sid,
+      template: arch.studioPreset.template,
+      content: { title, subtitle: "", tag: "", issue: "" },
+      preset,
+      hasImage: true,
+      imageTone: "dark",
+    };
+    const layout = layoutCover(input, nodeMeasure);
+    const res = auditCover(input, layout, arch.id);
+    console.log(`\n[${scenes[sid].name} · ${scenes[sid].sizeLabel}] 总分：${res.score}/100`);
+    for (const it of res.items) {
+      const icon = it.status === "pass" ? "🟢" : it.status === "warn" ? "🟡" : "🔴";
+      console.log(`  ${icon} ${it.label}：${it.detail}`);
+    }
+  }
+  process.exit(0);
+}
 
 if (baseOnly) {
   const res = buildBasePrompt({ scene, template: "fullbleed", style: "minimal", subject, hasCharRef, characterNote });

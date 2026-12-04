@@ -33,6 +33,13 @@ node --experimental-strip-types skills/viral-cover/scripts/cover.mjs \
   --subject "风雨洞庭湖孤楼与极小青衫背影" \
   --title "跌落谷底" \
   --char-ref
+
+# 跑 200px 红绿灯体检（加 --all-sizes 可一次体检本平台全部尺寸安全区）
+node --experimental-strip-types skills/viral-cover/scripts/cover.mjs \
+  --audit --all-sizes \
+  --scene bili \
+  --archetype spectacle \
+  --title "跌落谷底"
 ```
 
 ## 标准交互流程（两步确认 → 直接出图）

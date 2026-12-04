@@ -39,11 +39,23 @@ function contrastRatio(hexA: string, hexB: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
+function contrastFromLuminance(lumA: number, lumB: number): number {
+  const hi = Math.max(lumA, lumB);
+  const lo = Math.min(lumA, lumB);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
 /**
  * 200px 手机端实时红绿灯打分体检：
- * 检查标题字数、平台安全区遮挡、文字对比度、底图完成度 4 项硬指标。
+ * 检查标题字数、平台安全区遮挡、标题框下方真实像素对比度、底图完成度 4 项硬指标。
+ * 当传入 `measuredBgLuminance`（由画布直接采样标题框下方像素）时，优先用真实像素算对比度。
  */
-export function auditCover(input: LayoutInput, layout: LayoutResult, archetypeId: ArchetypeId): CoverAudit {
+export function auditCover(
+  input: LayoutInput,
+  layout: LayoutResult,
+  archetypeId: ArchetypeId,
+  measuredBgLuminance?: number,
+): CoverAudit {
   const spec = scenes[input.scene];
   const arch = archetypeById(archetypeId);
   const cleanTitle = input.content.title.replace(/\s+/g, "");
@@ -77,7 +89,7 @@ export function auditCover(input: LayoutInput, layout: LayoutResult, archetypeId
     }
   }
 
-  // 3. 对比度检查（考虑 fullbleed 深色底图自动反白）
+  // 3. 对比度检查（有画布真实采样时用标题框下方真实背景像素算，否则退回预设色）
   const effectiveBg = input.template === "fullbleed" && input.hasImage && input.imageTone === "dark" ? "#121413" : input.preset.paper;
   const effectiveFg =
     input.template === "fullbleed" && input.hasImage && input.imageTone === "dark"
@@ -86,17 +98,21 @@ export function auditCover(input: LayoutInput, layout: LayoutResult, archetypeId
         ? input.preset.paper
         : input.preset.ink;
   const realBg = input.template === "series" && spec.orientation !== "portrait" ? input.preset.accent : effectiveBg;
-  const cr = contrastRatio(effectiveFg, realBg);
+  const cr =
+    typeof measuredBgLuminance === "number"
+      ? contrastFromLuminance(luminance(effectiveFg), measuredBgLuminance)
+      : contrastRatio(effectiveFg, realBg);
+  const sampleNote = typeof measuredBgLuminance === "number" ? "（实测标题下方像素）" : "";
   const contrastItem: AuditItem =
     cr >= 4.5
-      ? { id: "contrast", label: "色彩对比度", status: "pass", detail: `对比度 ${cr.toFixed(1)}:1，手机小图清晰锐利` }
+      ? { id: "contrast", label: "色彩对比度", status: "pass", detail: `对比度 ${cr.toFixed(1)}:1${sampleNote}，手机小图清晰锐利` }
       : cr >= 3
-        ? { id: "contrast", label: "色彩对比度", status: "warn", detail: `对比度 ${cr.toFixed(1)}:1 偏弱，建议加深底色或换浅色字` }
-        : { id: "contrast", label: "色彩对比度", status: "fail", detail: `对比度仅 ${cr.toFixed(1)}:1，手机端极易糊成一片` };
+        ? { id: "contrast", label: "色彩对比度", status: "warn", detail: `对比度 ${cr.toFixed(1)}:1${sampleNote}偏弱，建议加深底色或换浅色字` }
+        : { id: "contrast", label: "色彩对比度", status: "fail", detail: `对比度仅 ${cr.toFixed(1)}:1${sampleNote}，手机端极易糊成一片` };
 
   // 4. 底图与视觉主体检查
   const visualItem: AuditItem = input.hasImage
-    ? { id: "visual", label: "画面主视觉", status: "pass", detail: "已载入底图，可在 200px 小图检查主体占比与人脸清晰度" }
+    ? { id: "visual", label: "画面主视觉", status: "pass", detail: "已载入底图，请结合 200px 缩略图确认人物/主体清晰度" }
     : { id: "visual", label: "画面主视觉", status: "warn", detail: "尚未放底图（当前为占位预览），粘贴或生成底图后效果最佳" };
 
   const items = [charsItem, safeItem, contrastItem, visualItem];

@@ -90,6 +90,43 @@ function useCopy() {
   return { copied, copy };
 }
 
+function shortStyleLabel(style: string, title: string): string {
+  const s = style.trim().split(/[·｜|,/（(]/)[0]?.trim() || title.trim();
+  return [...s].slice(0, 6).join("");
+}
+
+/** 采样标题框下方（无文字状态）画布的真实背景相对亮度，用于 WCAG 真实对比度体检。 */
+function sampleTitleBgLuminance(layout: ReturnType<typeof layoutWithCanvas>, assets: Parameters<typeof renderCover>[2]): number | undefined {
+  if (typeof document === "undefined") return undefined;
+  const { titleBox, width, height } = layout;
+  if (titleBox.w <= 2 || titleBox.h <= 2) return undefined;
+  const off = document.createElement("canvas");
+  renderCover(off, { ...layout, ops: layout.ops.filter((o) => o.kind !== "text") }, assets);
+  const ctx = off.getContext("2d");
+  if (!ctx) return undefined;
+  const x0 = Math.max(0, Math.floor(titleBox.x));
+  const y0 = Math.max(0, Math.floor(titleBox.y));
+  const w = Math.min(width - x0, Math.max(1, Math.ceil(titleBox.w)));
+  const h = Math.min(height - y0, Math.max(1, Math.ceil(titleBox.h)));
+  try {
+    const data = ctx.getImageData(x0, y0, w, h).data;
+    let sum = 0;
+    let count = 0;
+    const step = Math.max(4, Math.floor((w * h) / 240)) * 4;
+    for (let i = 0; i < data.length; i += step) {
+      const ch = [data[i], data[i + 1], data[i + 2]].map((v) => {
+        const s = v / 255;
+        return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+      });
+      sum += 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+      count++;
+    }
+    return count ? sum / count : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function CoverStudio() {
   const s = useStudio();
   const [step, setStep] = useState<StepId>(1);
@@ -115,6 +152,7 @@ export function CoverStudio() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const squareRef = useRef<HTMLCanvasElement>(null);
   const feedRef = useRef<HTMLCanvasElement>(null);
+  const multiRefs = useRef<Record<string, HTMLCanvasElement | null>>({});
   const renderId = useRef(0);
   const promptCopy = useCopy();
 
@@ -273,7 +311,8 @@ export function CoverStudio() {
       if (!canvasRef.current) return;
       const layout = layoutWithCanvas(input);
       renderCover(canvasRef.current, layout, assets);
-      setAudit(auditCover(input, layout, s.archetype));
+      const measuredLum = sampleTitleBgLuminance(layout, assets);
+      setAudit(auditCover(input, layout, s.archetype, measuredLum));
       const sq = squareRef.current;
       if (sq && spec.safe) {
         sq.width = spec.safe.w;
@@ -288,6 +327,15 @@ export function CoverStudio() {
         feed.height = fh;
         feed.getContext("2d")!.drawImage(canvasRef.current, 0, 0, fw, fh);
       }
+      // 第 4 步若当前平台有多个尺寸，实时并排渲染全尺寸缩略预览，方便导出前检查裁切。
+      if (step === 4 && platform.scenes.length > 1) {
+        for (const sid of platform.scenes) {
+          const el = multiRefs.current[sid];
+          if (!el) continue;
+          const mLayout = layoutWithCanvas({ ...input, scene: sid });
+          renderCover(el, mLayout, assets);
+        }
+      }
     };
 
     paint();
@@ -297,7 +345,7 @@ export function CoverStudio() {
       paint();
       setFontsLoading(false);
     });
-  }, [hydrated, input, assets, spec, s.archetype]);
+  }, [hydrated, input, assets, spec, s.archetype, step, platform.scenes]);
 
   async function onBaseFile(file: File | undefined | null) {
     if (!file || !file.type.startsWith("image/")) return;
@@ -630,9 +678,18 @@ export function CoverStudio() {
                     <>
                       <div className="studio-curated-grid" role="listbox" aria-label="6 个精选画风">
                         {curatedPicks.map((p) => (
-                          <button key={p.no} role="option" aria-selected={p.no === entry?.no} className={p.no === entry?.no ? "is-on" : ""} onClick={() => s.setLibraryNo(p.no)}>
+                          <button
+                            key={p.no}
+                            role="option"
+                            aria-selected={p.no === entry?.no}
+                            className={p.no === entry?.no ? "is-on" : ""}
+                            title={`#${p.no} ${p.style} · ${p.title}`}
+                            onClick={() => s.setLibraryNo(p.no)}
+                          >
                             <img src={p.covers[0]} alt={p.title} loading="lazy" decoding="async" />
-                            <span>#{p.no}</span>
+                            <span>
+                              #{p.no} · {shortStyleLabel(p.style, p.title)}
+                            </span>
                           </button>
                         ))}
                       </div>
@@ -684,24 +741,36 @@ export function CoverStudio() {
                 />
               )}
 
-              <div className="studio-prompt">
-                <pre tabIndex={0}>{activePrompt}</pre>
-                <div className="studio-prompt-foot">
-                  <small>纯净视觉指令（单张 {spec.sizeLabel}，无多余杂质）</small>
-                  <div className="studio-row">
-                    {useLibrary && (
-                      <button className="studio-btn" onClick={() => void downloadReference()}>
-                        <ImageDown />
-                        参考图
+              {!s.subject.trim() ? (
+                <div className="studio-empty-prompt">
+                  <p className="studio-note">
+                    <strong>还没有写主题。</strong>请先回第 1 步用一句话写清楚视频讲什么，再生成专属生图提示词。
+                  </p>
+                  <button className="studio-btn studio-primary" onClick={() => setStep(1)}>
+                    <ArrowLeft />
+                    去第 1 步写主题
+                  </button>
+                </div>
+              ) : (
+                <div className="studio-prompt">
+                  <pre tabIndex={0}>{activePrompt}</pre>
+                  <div className="studio-prompt-foot">
+                    <small>纯净视觉指令（单张 {spec.sizeLabel}，无多余杂质）</small>
+                    <div className="studio-row">
+                      {useLibrary && (
+                        <button className="studio-btn" onClick={() => void downloadReference()}>
+                          <ImageDown />
+                          参考图
+                        </button>
+                      )}
+                      <button className="studio-btn studio-primary" onClick={() => void promptCopy.copy(activePrompt)}>
+                        {promptCopy.copied ? <Check /> : <Copy />}
+                        {promptCopy.copied ? "已复制" : "复制提示词"}
                       </button>
-                    )}
-                    <button className="studio-btn studio-primary" onClick={() => void promptCopy.copy(activePrompt)}>
-                      {promptCopy.copied ? <Check /> : <Copy />}
-                      {promptCopy.copied ? "已复制" : "复制提示词"}
-                    </button>
+                    </div>
                   </div>
                 </div>
-              </div>
+              )}
 
               <label
                 className="studio-drop"
@@ -769,6 +838,30 @@ export function CoverStudio() {
                       <Trash2 />
                       移除底图
                     </button>
+                  </div>
+                </div>
+              )}
+
+              {platform.scenes.length > 1 && (
+                <div className="studio-multi-preview" aria-label="全尺寸导出前并排预览">
+                  <p className="studio-note">
+                    <strong>导出前全尺寸预览：</strong>点击任意尺寸可切到左侧单独调整位置与缩放，确认不切脸后再打包。
+                  </p>
+                  <div className="studio-multi-grid">
+                    {platform.scenes.map((sid) => {
+                      const sc = scenes[sid];
+                      return (
+                        <button key={sid} className={spec.id === sid ? "is-on" : ""} onClick={() => s.setScene(sid)}>
+                          <canvas
+                            ref={(el) => {
+                              multiRefs.current[sid] = el;
+                            }}
+                            style={{ aspectRatio: `${sc.width} / ${sc.height}` }}
+                          />
+                          <span>{sc.sizeLabel}</span>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               )}

@@ -60,7 +60,7 @@ export const useStudio = create<StudioState>()(
       styleSource: "library",
       libraryNo: null,
       promptMode: "distill",
-      promptTarget: "direct",
+      promptTarget: "base",
       hasCharRef: false,
       characterNote: "",
       allPlatformSizes: true,
@@ -81,7 +81,22 @@ export const useStudio = create<StudioState>()(
       setCharacterNote: (characterNote) => set({ characterNote }),
       setAllPlatformSizes: (allPlatformSizes) => set({ allPlatformSizes }),
     }),
-    { name: "folio-studio", version: 3 },
+    {
+      name: "folio-studio",
+      version: 4,
+      migrate: (persisted: unknown, version: number) => {
+        const st = (persisted && typeof persisted === "object" ? { ...(persisted as Record<string, unknown>) } : {}) as Record<string, unknown>;
+        if (version < 4) {
+          // 清理早期版本遗留的“科学小课堂 / 水结冰”默认文案，并默认对齐「画无字底图（推荐）」。
+          const c = st.content as Partial<CoverContent> | undefined;
+          if (!c || c.title === "为什么冰会浮在水面上" || c.tag === "科学小课堂") {
+            st.content = { ...defaultContent };
+          }
+          st.promptTarget = "base";
+        }
+        return st as unknown as StudioState;
+      },
+    },
   ),
 );
 

@@ -1,4 +1,4 @@
-import { ANTI_SLOP_RULE, NO_TEXT_RULE, characterRefLine, composition } from "./prompt.ts";
+import { ANTI_SLOP_RULE, NO_TEXT_RULE, characterRefLine, cleanPromptText, composition } from "./prompt.ts";
 import { platformOf } from "./sizes.ts";
 import type { SceneId, TemplateId } from "./model.ts";
 
@@ -137,19 +137,21 @@ export function buildLibraryPrompt({ entry, mode, scene, template, subject, hasC
   if (mode === "distill") {
     const style = visualOnly(entry.style) || entry.style;
     const detail = visualOnly(entry.excerpt);
-    const prompt = [
-      `画风：${style}${detail ? `。${detail}` : ""}（参考 ${credit}）。`,
-      `平台调性（${platform.name}）：${platform.tone}。`,
-      `画面内容：${topic}。`,
-      charLine,
-      `构图：${c.layout}。`,
-      `比例：${c.ratio}。`,
-      NO_TEXT_RULE,
-      ANTI_SLOP_RULE,
-      refNote,
-    ]
-      .filter(Boolean)
-      .join("\n");
+    const prompt = cleanPromptText(
+      [
+        `画风：${style}${detail ? `。${detail}` : ""}（参考 ${credit}）。`,
+        `平台调性（${platform.name}）：${platform.tone}。`,
+        `画面内容：${topic}。`,
+        charLine,
+        `构图：${c.layout}。`,
+        `比例：${c.ratio}。`,
+        NO_TEXT_RULE,
+        ANTI_SLOP_RULE,
+        refNote,
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    );
     return { prompt, model, ratio: c.ratio, textWarning: false };
   }
 
