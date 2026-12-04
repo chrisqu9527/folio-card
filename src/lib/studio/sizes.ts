@@ -62,7 +62,7 @@ export const platforms: Record<PlatformId, PlatformProfile> = {
       template: "fullbleed",
       paletteId: "night",
       titleFont: "huangyou",
-      libraryNos: ["370", "012", "292", "299", "298", "366", "371", "377", "031", "243", "401", "687"],
+      libraryNos: ["016", "031", "062", "076", "077", "014", "370", "058", "136", "086", "026", "029"],
     },
   },
   xhs: {
@@ -77,7 +77,7 @@ export const platforms: Record<PlatformId, PlatformProfile> = {
       template: "editorial",
       paletteId: "folio",
       titleFont: "serif",
-      libraryNos: ["324", "347", "348", "675", "648", "681", "692", "354", "308", "367", "083", "619"],
+      libraryNos: ["092", "086", "073", "090", "183", "010", "063", "131", "083", "070", "011", "117"],
     },
   },
   douyin: {
@@ -92,7 +92,7 @@ export const platforms: Record<PlatformId, PlatformProfile> = {
       template: "series",
       paletteId: "cinnabar",
       titleFont: "huangyou",
-      libraryNos: ["377", "314", "673", "348", "012", "693", "332", "325", "686", "292", "401", "382"],
+      libraryNos: ["113", "049", "109", "119", "050", "016", "020", "062", "076", "118", "092", "056"],
     },
   },
   channels: {
@@ -107,7 +107,7 @@ export const platforms: Record<PlatformId, PlatformProfile> = {
       template: "split",
       paletteId: "indigo",
       titleFont: "serif",
-      libraryNos: ["370", "366", "372", "687", "694", "365", "300", "293", "324", "452", "682", "243"],
+      libraryNos: ["058", "016", "070", "083", "011", "073", "031", "086", "136", "092", "072", "370"],
     },
   },
   wechat: {
@@ -122,7 +122,7 @@ export const platforms: Record<PlatformId, PlatformProfile> = {
       template: "split",
       paletteId: "folio",
       titleFont: "sans",
-      libraryNos: ["370", "452", "354", "122", "073", "174", "320", "243", "604", "687", "083", "372"],
+      libraryNos: ["058", "070", "083", "136", "011", "072", "086", "073", "022", "051", "092", "020"],
     },
   },
   youtube: {
@@ -137,7 +137,7 @@ export const platforms: Record<PlatformId, PlatformProfile> = {
       template: "fullbleed",
       paletteId: "night",
       titleFont: "sans",
-      libraryNos: ["370", "243", "031", "687", "292", "694", "682", "174", "012", "401", "320", "647"],
+      libraryNos: ["016", "062", "076", "031", "072", "083", "014", "077", "136", "113", "049", "020"],
     },
   },
 };
