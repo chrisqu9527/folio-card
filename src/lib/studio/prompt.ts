@@ -168,6 +168,16 @@ export function buildBasePrompt({ scene, template, style, subject, hasCharRef, c
   return { prompt, model: s.model, modelNote: s.modelNote, ratio: c.ratio };
 }
 
+/** 清洗标点：去掉双句号、首尾多余标点与截断省略号，确保喂给生图模型的指令绝对纯净。 */
+export function cleanPromptText(text: string): string {
+  return text
+    .replace(/[。\.]{2,}/g, "。")
+    .replace(/…+/g, "")
+    .replace(/[，,]\s*。/g, "。")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
 export interface DirectCoverPromptInput {
   scene: SceneId;
   archetype?: ArchetypeId;
@@ -177,11 +187,13 @@ export interface DirectCoverPromptInput {
   title: string;
   hasCharRef?: boolean;
   characterNote?: string;
-  /** 为 true 时，如果当前平台有多个尺寸（如 B站 16:9/4:3/3:4），一次输出全部尺寸的套图指令。 */
-  allPlatformSizes?: boolean;
 }
 
-/** 生成给 GPT / 即梦 直接出完整带字封面的设计总监指令（融合 85 样本实证爆款原型硬参数）。 */
+/**
+ * 生成给 GPT Image / 即梦直接出完整封面的纯净生图指令：
+ * - 每次只专注生成当前单一尺寸（多尺寸统一由代码重排导出，避免模型一张图画多格失败）；
+ * - 绝不含给人看的统计数字、Outlier 倍率、频道人名或双句号。
+ */
 export function buildDirectCoverPrompt({
   scene,
   archetype,
@@ -191,50 +203,38 @@ export function buildDirectCoverPrompt({
   title,
   hasCharRef,
   characterNote,
-  allPlatformSizes = false,
 }: DirectCoverPromptInput): string {
+  const sp = scenes[scene];
   const platform = platformOf(scene);
   const arch = archetype ? archetypeById(archetype) : null;
-  const targetScenes = allPlatformSizes ? platform.scenes.map((id) => scenes[id]) : [scenes[scene]];
-  const story = subject.trim() || "【在这里写大概故事或本期核心冲突】";
+  const story = subject.trim().replace(/[。\.]+$/, "") || "画面核心主题与人物冲突";
   const titleHint = title.trim();
   const charLine = characterRefLine(hasCharRef, characterNote);
 
-  const sizeLines = targetScenes.map((sp, i) => {
-    const prefix = targetScenes.length > 1 ? `${i + 1}. ` : "";
-    const orientHint =
-      sp.orientation === "portrait"
-        ? "竖屏画幅（高>宽），严格纵向构图"
-        : sp.orientation === "wide"
-          ? "超宽横屏画幅（宽>高），严格横向构图"
-          : "横屏画幅（宽>高），严格横向构图，严禁受参考图影响画成竖图";
-    return `${prefix}${sp.name}（${sp.sizeLabel}，${sp.width}×${sp.height}，${orientHint}）：${sp.note}`;
-  });
+  const orientHint =
+    sp.orientation === "portrait"
+      ? `${sp.sizeLabel} 竖屏画幅（高大于宽），严格纵向构图`
+      : sp.orientation === "wide"
+        ? `${sp.sizeLabel} 超宽横屏画幅（宽大于高），严格横向构图`
+        : `${sp.sizeLabel} 横屏画幅（宽大于高），严格横向构图，不要画成竖图`;
 
-  const archetypeBlock = arch
-    ? [
-        `【实证爆款构图原型：${arch.name}（${arch.enName}｜217条百万播放样本占比 ${arch.share}，${arch.outlier}）】`,
-        `- 景别与主体占比：${arch.shotRule}`,
-        `- 色彩与布光硬指标：${arch.colorRule}`,
-        `- 构图骨架：${arch.blueprint}`,
-        `- 安全区硬指标：${arch.safeRule}`,
-      ].join("\n")
-    : "";
+  const cleanStyle = stylePhrase.trim().replace(/[。\.]+$/, "");
+  const styleLine = styleCredit
+    ? `画风质感：${cleanStyle}（仅借鉴笔触、色彩与材质氛围，不照搬原作构图与文字）。`
+    : `画风质感：${cleanStyle}。`;
 
-  return [
-    `请作为「${platform.name}」资深视觉总监与爆款封面设计师，围绕下面的故事独立构思创意并直接生成封面图。`,
-    archetypeBlock,
-    `【平台调性】${platform.tone}。`,
-    `【画风皮肤】${stylePhrase}${styleCredit ? `（风格参考：${styleCredit}，仅借鉴笔触材质与氛围，必须严格服从上面的爆款构图原型与画幅方向）` : ""}。`,
-    `【大概故事】${story}。`,
-    charLine ? `【${charLine.split("：")[0]}】${charLine.split("：").slice(1).join("：")}` : "",
+  const lines = [
+    `画面主题：${story}。`,
+    arch ? `构图骨架：${arch.modelPrompt}。` : `平台视觉调性：${platform.tone}。`,
+    styleLine,
+    charLine,
     titleHint
-      ? `【第一步 · 创意与文案策划】先基于这个故事构思最具点击欲的画面瞬间（明确人物微表情、动作、关键道具与色彩反差）；封面文字参考「${titleHint}」，并严格按${platform.name}与原型规则优化字数与断行：${arch ? `${arch.textRule}；信息差策略：${arch.gapRule}` : platform.titleGuide}。`
-      : `【第一步 · 创意与文案策划】先基于这个故事提炼核心冲突，想出 3 个不同切入点的短文案（严禁写成流水账长标题，必须符合：${arch ? `${arch.textRule}；信息差策略：${arch.gapRule}` : platform.titleGuide}），再选出在 200px 手机缩略图里 0.5 秒最抓人的一版执行。`,
-    `【第二步 · 平台安全区】${platform.designRule}。`,
-    `【输出尺寸】\n${sizeLines.join("\n")}`,
-    `【出图要求】直接按选定的最佳创意出图；中文汉字清晰准确无错别字，全图文字不超过 2 种颜色，确保缩到 200px 手机小图依然 0.5 秒读懂；${ANTI_SLOP_RULE}`,
-  ]
-    .filter(Boolean)
-    .join("\n\n");
+      ? `画面文字：在画面安全留白区排版清晰醒目的简体中文大字「${titleHint}」，字体粗壮锐利，全图文字不超过两种颜色，背景复杂处用柔和暗角托底，无错别字、无多余乱码文字。`
+      : `画面文字：不加或仅在留白区放一句 4 到 6 字极简高对比中文短标题，避免长句和杂乱小字。`,
+    `画幅比例：只生成一张 ${orientHint}（${sp.width}×${sp.height}）。`,
+    `安全区要求：${arch ? arch.safeRule : platform.designRule}。`,
+    ANTI_SLOP_RULE,
+  ].filter(Boolean);
+
+  return cleanPromptText(lines.join("\n"));
 }

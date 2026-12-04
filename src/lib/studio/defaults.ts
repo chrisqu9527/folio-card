@@ -18,10 +18,10 @@ export const defaultPreset: Preset = {
 };
 
 export const defaultContent: CoverContent = {
-  title: "为什么冰会浮在水面上",
-  subtitle: "水结冰后体积变大；同样质量下密度更小；所以冰浮在水上",
-  tag: "科学小课堂",
-  issue: "07",
+  title: "只剩 24 个月",
+  subtitle: "",
+  tag: "深度观察",
+  issue: "",
 };
 
 export interface TemplateMeta {

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { wrapText, fitText } from "./wrap.ts";
 import { layoutCover } from "./layout.ts";
 import { buildBasePrompt, buildDirectCoverPrompt } from "./prompt.ts";
+import { auditCover } from "./audit.ts";
 import { sceneList, scenes } from "./sizes.ts";
 import { defaultPreset } from "./defaults.ts";
 import type { LayoutInput, Measure, Rect, SceneId, TemplateId } from "./model.ts";
@@ -155,30 +156,38 @@ describe("buildBasePrompt", () => {
 });
 
 describe("buildDirectCoverPrompt", () => {
-  it("outputs all 3 Bilibili sizes and platform design rules in one prompt", () => {
+  it("generates clean single-size prompt without stats noise or double punctuation", () => {
     const text = buildDirectCoverPrompt({
-      scene: "bili",
-      stylePhrase: "复古叙事插画",
-      subject: "李白求官三次碰壁后大笑离去",
-      title: "",
+      scene: "bili43",
+      archetype: "spectacle",
+      stylePhrase: "电影级东方水墨海报。。",
+      subject: "风雨欲来的洞庭湖孤楼与极小青衫背影…",
+      title: "跌落谷底",
       hasCharRef: true,
-      allPlatformSizes: true,
     });
-    assert.match(text, /16:9/);
     assert.match(text, /4:3/);
-    assert.match(text, /3:4/);
+    assert.match(text, /只生成一张/);
     assert.match(text, /角色参考/);
-    assert.match(text, /4–8 字/);
+    assert.doesNotMatch(text, /217|Outlier|Veritasium|。。|…/);
   });
 
-  it("supports Douyin and WeChat Channels 3:4 + 4:3 sizes", () => {
-    const dy = buildDirectCoverPrompt({ scene: "douyin34", stylePhrase: "高饱和涂鸦", subject: "普通人做副业踩坑", title: "", allPlatformSizes: true });
-    assert.match(dy, /抖音/);
+  it("supports Douyin 3:4 and WeChat Channels 4:3 single-size prompts", () => {
+    const dy = buildDirectCoverPrompt({ scene: "douyin34", archetype: "closeup", stylePhrase: "高对比写实", subject: "普通人做副业踩坑", title: "别再踩坑" });
     assert.match(dy, /3:4/);
-    assert.match(dy, /4:3/);
-    const ch = buildDirectCoverPrompt({ scene: "channels34", stylePhrase: "日系杂志插画", subject: "中年人的第二曲线", title: "", allPlatformSizes: true });
-    assert.match(ch, /视频号/);
-    assert.match(ch, /3:4/);
+    const ch = buildDirectCoverPrompt({ scene: "channels43", archetype: "evidence", stylePhrase: "暖白纸感插画", subject: "中年人的第二曲线", title: "破局点" });
     assert.match(ch, /4:3/);
+  });
+});
+
+describe("auditCover", () => {
+  it("flags overlong title as fail and keeps safe short title green", () => {
+    const shortInput = input("bili43", "fullbleed", "跌落谷底");
+    const shortRes = auditCover(shortInput, layoutCover(shortInput, measure), "spectacle");
+    assert.equal(shortRes.items.find((i) => i.id === "chars")?.status, "pass");
+    assert.equal(shortRes.items.find((i) => i.id === "safe")?.status, "pass");
+
+    const longInput = input("bili43", "fullbleed", "范仲淹被贬邓州后写下千古名篇岳阳楼记背后的心酸故事");
+    const longRes = auditCover(longInput, layoutCover(longInput, measure), "spectacle");
+    assert.equal(longRes.items.find((i) => i.id === "chars")?.status, "fail");
   });
 });

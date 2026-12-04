@@ -2,7 +2,7 @@ import JSZip from "jszip";
 import { fonts, cssFont } from "./fonts.ts";
 import { layoutCover } from "./layout.ts";
 import { canvasMeasure, clearMeasureCache, renderCover, type RenderAssets } from "./render.ts";
-import { scenes } from "./sizes.ts";
+import { platformOf, scenes } from "./sizes.ts";
 import type { LayoutInput, LayoutResult, Preset } from "./model.ts";
 
 /** Load every font slice the cover will use. Canvas silently falls back otherwise. */
@@ -71,6 +71,19 @@ export async function exportFiles(input: LayoutInput, assets: RenderAssets): Pro
 export async function exportCover(input: LayoutInput, assets: RenderAssets) {
   const files = await exportFiles(input, assets);
   for (const f of files) download(f.blob, f.name);
+}
+
+/** 一套设计与底图，代码自动重排出当前平台的全部标准尺寸（如 B站 16:9 + 4:3 + 3:4）打包 ZIP。 */
+export async function exportPlatformBundle(input: LayoutInput, assets: RenderAssets) {
+  const platform = platformOf(input.scene);
+  await ensureFonts(input.preset, Object.values(input.content));
+  const zip = new JSZip();
+  for (const sceneId of platform.scenes) {
+    const files = await exportFiles({ ...input, scene: sceneId }, assets);
+    for (const f of files) zip.file(f.name, f.blob);
+  }
+  const blob = await zip.generateAsync({ type: "blob" });
+  download(blob, `${safeName(input.content.title)}-${platform.name}全尺寸套图.zip`);
 }
 
 /** Same template and preset, one cover per title line, zipped. */
