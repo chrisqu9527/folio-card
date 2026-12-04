@@ -262,10 +262,10 @@ export function CoverStudio() {
   return (
     <div className="studio">
       <header className="studio-top">
-        <a className="studio-back" href="/" aria-label="返回画风库">
+        <a className="studio-back" href="/" aria-label="返回爆款封面首页">
           <ArrowLeft />
           <img src={brand.mark} alt="" width={28} height={28} />
-          <span>FOLIO</span>
+          <span>爆款案例与教程</span>
         </a>
         <strong className="studio-name">封面工坊</strong>
         <div className="studio-mode-tabs" role="tablist" aria-label="封面工坊模式">
