@@ -241,30 +241,56 @@ export function CoverStudio() {
     [entry, spec.id, effectiveSubject, s.hasCharRef, s.characterNote],
   );
   const useLibrary = s.styleSource === "library" && !!libPrompt;
+  const useArchetypeNative = s.styleSource === "archetype";
+  const archetypeBasePrompt = useMemo(() => {
+    const ratio = spec.orientation === "wide" ? "2.35:1 横幅" : spec.orientation === "portrait" ? "3:4 竖版" : spec.sizeLabel;
+    const parts = [
+      `画面主题：${effectiveSubject || "待填写主题"}。`,
+      `构图与风格：${activeArchetype.modelPrompt}。`,
+      s.hasCharRef
+        ? `人物一致性锁定：严格保持随附角色参考图的脸部五官、发型与穿搭特征${s.characterNote.trim() ? `（${s.characterNote.trim()}）` : ""}。`
+        : "",
+      `画幅比例：${ratio}（${spec.width}×${spec.height}）。`,
+      `硬性要求：纯净无字底图，画面中严禁出现任何中文、英文、数字、水印或Logo，留白区保持干净以便后续高精度排字。`,
+    ].filter(Boolean);
+    return parts.join("\n");
+  }, [spec, effectiveSubject, activeArchetype, s.hasCharRef, s.characterNote]);
   const directPrompt = useMemo(
     () =>
       buildDirectCoverPrompt({
         scene: spec.id,
         archetype: s.archetype,
-        stylePhrase: useLibrary && entry ? `${entry.style}，${entry.excerpt}` : genericStyle.phrase,
-        styleCredit: useLibrary && entry ? `FOLIO #${entry.no}` : undefined,
+        stylePhrase: useArchetypeNative
+          ? activeArchetype.colorRule
+          : useLibrary && entry
+            ? `${entry.style}，${entry.excerpt}`
+            : genericStyle.phrase,
+        styleCredit: !useArchetypeNative && useLibrary && entry ? `FOLIO #${entry.no}` : undefined,
         subject: effectiveSubject,
         title: s.content.title,
         hasCharRef: s.hasCharRef,
         characterNote: s.characterNote,
       }),
-    [spec.id, s.archetype, useLibrary, entry, genericStyle, effectiveSubject, s.content.title, s.hasCharRef, s.characterNote],
+    [spec.id, s.archetype, useArchetypeNative, activeArchetype, useLibrary, entry, genericStyle, effectiveSubject, s.content.title, s.hasCharRef, s.characterNote],
   );
-  const activePrompt = s.promptTarget === "direct" ? directPrompt : useLibrary ? libPrompt!.prompt : basePrompt.prompt;
+  const activePrompt =
+    s.promptTarget === "direct"
+      ? directPrompt
+      : useArchetypeNative
+        ? archetypeBasePrompt
+        : useLibrary
+          ? libPrompt!.prompt
+          : basePrompt.prompt;
   const batchTitles = batch.split(/\r?\n/).map((t) => t.trim()).filter(Boolean);
 
-  /** 选中原型时，左侧排字画布自动同步该原型的爆款配色、字体与模板，彻底解决“选了电影奇观还是米色杂志风”。 */
+  /** 选中原型时，左侧排字画布自动同步该原型的爆款配色、字体与模板；公众号流派自动切到原味直出。 */
   function selectArchetype(id: ArchetypeId) {
     const arch = archetypeById(id);
     s.setArchetype(id);
     s.setTemplate(arch.studioPreset.template);
     s.setPreset({ ...arch.studioPreset.palette, titleFont: arch.studioPreset.titleFont });
-    if (id === "closeup" && s.onCamera === true) s.setHasCharRef(true);
+    if ((id === "closeup" || id === "wx-interact") && s.onCamera === true) s.setHasCharRef(true);
+    if (id.startsWith("wx-")) s.setStyleSource("archetype");
   }
 
   /** 点方案卡上的封面字：同时切到这套构图并把字放上画布。 */
@@ -846,11 +872,17 @@ export function CoverStudio() {
                   {activeArchetype.safeRule}
                 </p>
                 <div className="studio-ref-links">
-                  {activeArchetype.references.map((r) => (
-                    <a key={r.url} href={r.url} target="_blank" rel="noreferrer">
-                      参考：{r.label}（{r.views}）<ArrowUpRight />
-                    </a>
-                  ))}
+                  {activeArchetype.references.map((r) =>
+                    r.url ? (
+                      <a key={r.label} href={r.url} target="_blank" rel="noreferrer">
+                        参考：{r.label}（{r.views}）<ArrowUpRight />
+                      </a>
+                    ) : (
+                      <span key={r.label} className="studio-note">
+                        实证参考：{r.label}（{r.views}）· {r.note}
+                      </span>
+                    ),
+                  )}
                 </div>
               </div>
             </div>
@@ -858,21 +890,39 @@ export function CoverStudio() {
 
           {step === 3 && (
             <div className="studio-step-card">
-              <h2>第 3 步 · 选画风并拿到图片</h2>
-              <p className="studio-note">默认给你 6 个最对味画风。复制下方纯净提示词去即梦 / GPT 画完，直接 Ctrl+V 粘贴到页面即可铺进左侧画布。</p>
+              <h2>第 3 步 · 确认风格并拿到图片</h2>
+              <p className="studio-note">
+                默认直接按第 2 步选定的「{activeArchetype.name}」原味风格出图；想换水墨/插画等艺术画风再点右侧叠加。画完或拍好图直接 Ctrl+V 粘贴到页面即可。
+              </p>
 
-              <div className="studio-seg studio-seg-2" role="tablist" aria-label="画风来源">
+              <div className="studio-seg" role="tablist" aria-label="画风来源">
+                <button role="tab" aria-selected={s.styleSource === "archetype"} className={s.styleSource === "archetype" ? "is-on" : ""} onClick={() => s.setStyleSource("archetype")}>
+                  <strong>按所选流派（推荐）</strong>
+                  <small>保留「{activeArchetype.name}」原味</small>
+                </button>
                 <button role="tab" aria-selected={s.styleSource === "library"} className={s.styleSource === "library" ? "is-on" : ""} onClick={() => s.setStyleSource("library")}>
-                  <strong>精选画风</strong>
-                  <small>最适配 {platform.name}</small>
+                  <strong>叠加精选画风</strong>
+                  <small>水墨 / 插画 / 海报皮肤</small>
                 </button>
                 <button role="tab" aria-selected={s.styleSource === "generic"} className={s.styleSource === "generic" ? "is-on" : ""} onClick={() => s.setStyleSource("generic")}>
                   <strong>通用 6 种</strong>
-                  <small>极简 / 复古 / 水墨…</small>
+                  <small>极简 / 复古 / 写实…</small>
                 </button>
               </div>
 
-              {s.styleSource === "library" ? (
+              {s.styleSource === "archetype" ? (
+                <div className="studio-arch-tips">
+                  <p>
+                    <b>当前锁定风格：</b>
+                    {activeArchetype.name} · {activeArchetype.colorRule}
+                  </p>
+                  {s.archetype === "wx-editorial" && (
+                    <p>
+                      <b>防限流建议：</b>公众号优先直接拖入真实摄影图/产品实拍截图（铺到右侧 1:1 区）；若需要 AI 生成自然光实拍留白底图，直接复制下方提示词即可。
+                    </p>
+                  )}
+                </div>
+              ) : s.styleSource === "library" ? (
                 <>
                   {!showMoreStyles ? (
                     <>

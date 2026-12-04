@@ -19,8 +19,8 @@ interface StudioState {
   domain: DomainId | null;
   /** 会不会露脸：true 露脸、false 不露脸、null 没回答。 */
   onCamera: boolean | null;
-  /** Base-image style comes from the FOLIO library or from the generic presets. */
-  styleSource: "library" | "generic";
+  /** 底图风格来源：按第 2 步所选流派原味直出、叠加 FOLIO 画风库、或通用 6 种风格。 */
+  styleSource: "archetype" | "library" | "generic";
   libraryNo: string | null;
   promptMode: "distill" | "original";
   /** 工作区模式：默认先拿提示词去生图，或切到代码排字画布。 */
@@ -47,7 +47,7 @@ interface StudioState {
   setVideoTitle: (t: string) => void;
   setDomain: (d: DomainId | null) => void;
   setOnCamera: (v: boolean | null) => void;
-  setStyleSource: (s: "library" | "generic") => void;
+  setStyleSource: (s: "archetype" | "library" | "generic") => void;
   setLibraryNo: (no: string | null) => void;
   setPromptMode: (m: "distill" | "original") => void;
   setPromptTarget: (t: "base" | "direct") => void;
@@ -78,7 +78,7 @@ export const useStudio = create<StudioState>()(
       videoTitle: "",
       domain: null,
       onCamera: null,
-      styleSource: "library",
+      styleSource: "archetype",
       libraryNo: null,
       promptMode: "distill",
       promptTarget: "base",
