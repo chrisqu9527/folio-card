@@ -43,7 +43,7 @@ function title(
   o: { max: number; min: number; maxLines: number; color: string; align?: TextAlign; valign?: VAlign; lineHeight?: number; highlight?: string },
 ): Rect {
   const { family, weight } = titleFont(c);
-  const lh = o.lineHeight ?? 1.18;
+  const lh = o.lineHeight ?? 1.06;
   const text = c.input.content.title.trim() || "在这里写标题";
   const fit = fitText(text, box, { max: Math.round(o.max), min: Math.round(o.min), lineHeight: lh, maxLines: o.maxLines, balance: !text.includes("\n") }, c.measure, family, weight);
   const blockH = fit.lines.length * fit.size * lh;
@@ -208,7 +208,7 @@ function editorial(c: Ctx) {
   frame(c, u * 2.4, ink);
   if (spec.orientation === "wide") {
     const s = scenes.wechat.safe!;
-    textStack(c, { x: m, y: m, w: s.w - 2 * m, h: H - 2 * m }, { titleMax: u * 13, titleMin: u * 5, maxLines: 4, ink, accent, valign: "bottom" });
+    textStack(c, { x: m, y: m, w: s.w - 2 * m, h: H - 2 * m }, { titleMax: u * 18, titleMin: u * 5.5, maxLines: 4, ink, accent, valign: "bottom" });
     c.ops.push({ kind: "line", x1: s.w, y1: m, x2: s.w, y2: H - m, color: ink, width: Math.max(1, u * 0.18), alpha: 0.35 });
     const zone = { x: s.w + u * 4, y: m, w: W - s.w - m - u * 4, h: H - 2 * m };
     if (input.hasImage) imageRegion(c, zone);
@@ -216,12 +216,12 @@ function editorial(c: Ctx) {
   } else if (spec.orientation === "portrait") {
     const imgTop = H * 0.62;
     const textBottom = input.hasImage ? Math.min(imgTop - u * 5, safeBottom) : safeBottom;
-    const textH = Math.max(textBottom - m, u * 24);
-    textStack(c, { x: m, y: m, w: W - 2 * m, h: textH }, { titleMax: u * 14, titleMin: u * 6, maxLines: 4, ink, accent, valign: input.hasImage ? "bottom" : "center" });
+    const textH = Math.max(textBottom - m, u * 28);
+    textStack(c, { x: m, y: m, w: W - 2 * m, h: textH }, { titleMax: u * 21, titleMin: u * 6.5, maxLines: 4, ink, accent, valign: input.hasImage ? "bottom" : "center" });
     if (input.hasImage) imageRegion(c, { x: m, y: imgTop, w: W - 2 * m, h: H - imgTop - m });
   } else {
     const colW = W * 0.58 - m;
-    textStack(c, { x: m, y: m, w: colW, h: safeBottom - m }, { titleMax: u * 13, titleMin: u * 5, maxLines: 3, ink, accent, valign: "bottom" });
+    textStack(c, { x: m, y: m, w: colW, h: safeBottom - m }, { titleMax: u * 22, titleMin: u * 6, maxLines: 3, ink, accent, valign: "bottom" });
     const zone = { x: W * 0.6, y: m, w: W * 0.4 - m, h: H - 2 * m };
     if (input.hasImage) imageRegion(c, zone);
     else ghost(c, zone, accent, 0.16);
@@ -237,16 +237,16 @@ function split(c: Ctx) {
   if (spec.orientation === "wide") {
     const s = scenes.wechat.safe!;
     imageRegion(c, { x: s.w, y: 0, w: W - s.w, h: H });
-    textStack(c, { x: m, y: m, w: s.w - 2 * m, h: H - 2 * m }, { titleMax: u * 12, titleMin: u * 5, maxLines: 4, ink, accent, valign: "center" });
+    textStack(c, { x: m, y: m, w: s.w - 2 * m, h: H - 2 * m }, { titleMax: u * 18, titleMin: u * 5.5, maxLines: 4, ink, accent, valign: "center" });
   } else if (spec.orientation === "portrait") {
     const ih = H * (hasBottomBand ? 0.46 : 0.56);
     imageRegion(c, { x: 0, y: 0, w: W, h: ih });
     const ty = ih + u * 4.5;
-    textStack(c, { x: m, y: ty, w: W - 2 * m, h: Math.max(safeBottom - ty, u * 22) }, { titleMax: u * 11, titleMin: u * 5, maxLines: 3, ink, accent, valign: "top" });
+    textStack(c, { x: m, y: ty, w: W - 2 * m, h: Math.max(safeBottom - ty, u * 24) }, { titleMax: u * 18, titleMin: u * 5.5, maxLines: 3, ink, accent, valign: "top" });
   } else {
-    const tw = W * 0.48;
+    const tw = W * 0.5;
     imageRegion(c, { x: tw, y: 0, w: W - tw, h: H });
-    textStack(c, { x: m, y: m, w: tw - 2 * m, h: safeBottom - m }, { titleMax: u * 12, titleMin: u * 5, maxLines: 4, ink, accent, valign: "center" });
+    textStack(c, { x: m, y: m, w: tw - 2 * m, h: safeBottom - m }, { titleMax: u * 20, titleMin: u * 6, maxLines: 4, ink, accent, valign: "center" });
   }
 }
 
@@ -269,18 +269,18 @@ function fullbleed(c: Ctx) {
       // B站/抖音/视频号 3:4 底部有遮挡区，采用「上文下图」渐变把标题锁定在顶部安全区。
       c.ops.push({ kind: "fade", rect: { x: 0, y: 0, w: W, h: H * 0.56 }, color: fadeColor, from: "top" });
       if (!input.hasImage) ghost(c, { x: 0, y: H * 0.48, w: W, h: H * 0.42 }, accent, 0.2);
-      textStack(c, { x: m, y: m, w: W - 2 * m, h: H * 0.42 - m }, { titleMax: u * 12, titleMin: u * 5, maxLines: 3, ink, accent, valign: "top" });
+      textStack(c, { x: m, y: m, w: W - 2 * m, h: H * 0.46 - m }, { titleMax: u * 21, titleMin: u * 6, maxLines: 3, ink, accent, valign: "top" });
     } else {
       c.ops.push({ kind: "fade", rect: { x: 0, y: H * 0.42, w: W, h: H * 0.58 }, color: fadeColor, from: "bottom" });
       if (!input.hasImage) ghost(c, { x: 0, y: 0, w: W, h: H * 0.5 }, accent, 0.2);
-      textStack(c, { x: m, y: H * 0.6, w: W - 2 * m, h: H * 0.4 - m }, { titleMax: u * 12, titleMin: u * 5, maxLines: 3, ink, accent, valign: "bottom" });
+      textStack(c, { x: m, y: H * 0.56, w: W - 2 * m, h: H * 0.44 - m }, { titleMax: u * 21, titleMin: u * 6, maxLines: 3, ink, accent, valign: "bottom" });
     }
   } else {
     const fadeW = spec.orientation === "wide" ? W * 0.6 : W * 0.66;
     c.ops.push({ kind: "fade", rect: { x: 0, y: 0, w: fadeW, h: H }, color: fadeColor, from: "left" });
     if (!input.hasImage) ghost(c, { x: W * 0.55, y: 0, w: W * 0.45, h: H }, accent, 0.2);
-    const colW = spec.orientation === "wide" ? scenes.wechat.safe!.w - 2 * m : W * 0.5 - m;
-    textStack(c, { x: m, y: m, w: colW, h: safeBottom - m }, { titleMax: u * 12, titleMin: u * 5, maxLines: 4, ink, accent, valign: "bottom" });
+    const colW = spec.orientation === "wide" ? scenes.wechat.safe!.w - 2 * m : W * 0.56 - m;
+    textStack(c, { x: m, y: m, w: colW, h: safeBottom - m }, { titleMax: u * 23, titleMin: u * 6, maxLines: 3, ink, accent, valign: "bottom" });
   }
 }
 
@@ -374,9 +374,9 @@ function series(c: Ctx) {
     imageRegion(c, { x: 0, y: bandH, w: W, h: imgH });
     const ty = bandH + imgH + u * 4.5;
     const footH = footer(c, m, safeBottom, W - 2 * m, ink);
-    title(c, { x: m, y: ty, w: W - 2 * m, h: Math.max(safeBottom - ty - (footH ? footH + u * 2 : 0), u * 14) }, { max: u * 15, min: u * 5, maxLines: 3, color: ink, valign: "center" });
+    title(c, { x: m, y: ty, w: W - 2 * m, h: Math.max(safeBottom - ty - (footH ? footH + u * 2 : 0), u * 18) }, { max: u * 22, min: u * 6, maxLines: 3, color: ink, valign: "center" });
   } else {
-    const bandW = spec.orientation === "wide" ? scenes.wechat.safe!.w : W * 0.48;
+    const bandW = spec.orientation === "wide" ? scenes.wechat.safe!.w : W * 0.52;
     c.ops.push({ kind: "rect", rect: { x: 0, y: 0, w: bandW, h: H }, color: accent });
     imageRegion(c, { x: bandW, y: 0, w: W - bandW, h: H });
     const col = { x: m, y: m, w: bandW - 2 * m, h: safeBottom - m };
@@ -384,7 +384,7 @@ function series(c: Ctx) {
     const issueH = issueBlock(col.x, col.y + (tagH ? tagH + u * 2.5 : 0), u * (spec.orientation === "wide" ? 22 : 24), paper);
     const top = col.y + (tagH ? tagH + u * 2.5 : 0) + (issueH ? issueH + u * 3 : 0);
     const footH = footer(c, col.x, col.y + col.h, col.w, paper);
-    title(c, { x: col.x, y: top, w: col.w, h: Math.max(col.y + col.h - top - (footH ? footH + u * 2.5 : 0), u * 14) }, { max: u * 15, min: u * 4.5, maxLines: 3, color: paper, valign: "bottom", lineHeight: 1.12 });
+    title(c, { x: col.x, y: top, w: col.w, h: Math.max(col.y + col.h - top - (footH ? footH + u * 2.5 : 0), u * 18) }, { max: u * 23, min: u * 5.5, maxLines: 3, color: paper, valign: "bottom", lineHeight: 1.05 });
   }
 }
 
