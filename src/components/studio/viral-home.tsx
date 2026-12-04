@@ -74,7 +74,7 @@ export function ViralCoverHome() {
         <a className="vh-brand" href="/">
           <img src={brand.mark} alt="" width={26} height={26} />
           <strong>FOLIO</strong>
-          <span className="vh-brand-tag">COVER</span>
+          <span className="vh-brand-tag">COVER · {brand.version}</span>
         </a>
         <nav className="vh-links" aria-label="主导航">
           <a href="#archetypes">5 大原型</a>

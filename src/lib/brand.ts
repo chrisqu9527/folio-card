@@ -1,6 +1,7 @@
 export const brand = {
-  name: "C叔风格库",
+  name: "FOLIO 爆款封面",
   shortName: "C叔",
+  version: "v2.0.0",
   mark: "/brand/cshu-owl.png",
-  description: "C叔风格库。按创作用途选择画风，查看应用示例，把自己的内容变成可用的提示词。",
+  description: "基于 217+ 条百万播放实证样本的多平台爆款封面工坊，覆盖 B站、小红书、抖音、视频号、YouTube 与公众号。",
 } as const;

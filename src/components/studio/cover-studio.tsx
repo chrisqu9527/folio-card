@@ -340,7 +340,9 @@ export function CoverStudio() {
           <img src={brand.mark} alt="" width={28} height={28} />
           <span>爆款案例与教程</span>
         </a>
-        <strong className="studio-name">封面工坊</strong>
+        <strong className="studio-name">
+          封面工坊 <small style={{ fontSize: 11, color: "var(--color-brand-gold)", fontWeight: 600 }}>{brand.version}</small>
+        </strong>
         <div className="studio-mode-tabs" role="tablist" aria-label="封面工坊模式">
           <button
             role="tab"
