@@ -137,6 +137,7 @@ export function CoverStudio() {
   const [hydrated, setHydrated] = useState(false);
   const [fontsLoading, setFontsLoading] = useState(false);
   const [base, setBase] = useState<LoadedImage | null>(null);
+  const [charRef, setCharRef] = useState<{ src: string; name: string } | null>(null);
   const [logoImg, setLogoImg] = useState<HTMLImageElement | null>(null);
   // 每个尺寸各存一组缩放与位置：调 3:4 不会把 16:9、4:3 一起带歪。
   const [transforms, setTransforms] = useState<Record<string, BaseTransform>>({});
@@ -460,6 +461,13 @@ export function CoverStudio() {
     e.target.value = "";
     if (!file) return;
     s.setPreset({ logo: await shrinkLogo(await readFile(file)) });
+  }
+
+  async function onCharRefFile(file: File | undefined) {
+    if (!file || !file.type.startsWith("image/")) return;
+    const src = await readFile(file);
+    setCharRef({ src, name: file.name || "角色参考图" });
+    s.setHasCharRef(true);
   }
 
   async function onPresetImport(e: ChangeEvent<HTMLInputElement>) {
@@ -977,9 +985,117 @@ export function CoverStudio() {
                 </button>
               </div>
 
+              <div className="studio-field">
+                <span>素材上传（底图 / 角色图 / Logo，全部可选）</span>
+                <div className="studio-asset-grid">
+                  {/* 1. 封面底图 */}
+                  <div className={`studio-asset-slot ${base ? "is-filled" : ""}`}>
+                    <label
+                      className="studio-asset-pick"
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        void onBaseFile(e.dataTransfer.files?.[0]);
+                      }}
+                    >
+                      <input type="file" accept="image/*" onChange={(e) => void onBaseFile(e.target.files?.[0])} />
+                      {base ? (
+                        <img src={base.img.src} alt="封面底图" />
+                      ) : (
+                        <div className="studio-asset-empty">
+                          <ImagePlus />
+                          <span>点选 / 拖入 / Ctrl+V</span>
+                        </div>
+                      )}
+                    </label>
+                    <div className="studio-asset-foot">
+                      <strong>封面底图</strong>
+                      {base ? (
+                        <button type="button" className="studio-asset-clear" onClick={() => setBase(null)}>
+                          移除
+                        </button>
+                      ) : (
+                        <small>实时铺入画布</small>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* 2. 角色参考图 / 真人照 */}
+                  <div className={`studio-asset-slot ${charRef ? "is-filled" : ""}`}>
+                    <label
+                      className="studio-asset-pick"
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        void onCharRefFile(e.dataTransfer.files?.[0]);
+                      }}
+                    >
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={(e) => {
+                          void onCharRefFile(e.target.files?.[0]);
+                          e.target.value = "";
+                        }}
+                      />
+                      {charRef ? (
+                        <img src={charRef.src} alt="角色参考图" />
+                      ) : (
+                        <div className="studio-asset-empty">
+                          <Upload />
+                          <span>上传角色图 / 自拍</span>
+                        </div>
+                      )}
+                    </label>
+                    <div className="studio-asset-foot">
+                      <strong>角色参考图</strong>
+                      {charRef ? (
+                        <button
+                          type="button"
+                          className="studio-asset-clear"
+                          onClick={() => {
+                            setCharRef(null);
+                            s.setHasCharRef(false);
+                          }}
+                        >
+                          移除
+                        </button>
+                      ) : (
+                        <small>发 AI 时锁定脸</small>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* 3. 品牌 Logo / 账号头像 */}
+                  <div className={`studio-asset-slot ${s.preset.logo ? "is-filled" : ""}`}>
+                    <label className="studio-asset-pick">
+                      <input type="file" accept="image/*" onChange={(e) => void onLogoFile(e)} />
+                      {s.preset.logo ? (
+                        <img src={s.preset.logo} alt="品牌 Logo" className="is-contain" />
+                      ) : (
+                        <div className="studio-asset-empty">
+                          <Upload />
+                          <span>上传 Logo / 头像</span>
+                        </div>
+                      )}
+                    </label>
+                    <div className="studio-asset-foot">
+                      <strong>品牌 Logo</strong>
+                      {s.preset.logo ? (
+                        <button type="button" className="studio-asset-clear" onClick={() => s.setPreset({ logo: undefined })}>
+                          移除
+                        </button>
+                      ) : (
+                        <small>自动印到画布上</small>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
               <label className="studio-toggle">
                 <input type="checkbox" checked={s.hasCharRef} onChange={(e) => s.setHasCharRef(e.target.checked)} />
-                {s.onCamera === true ? "我会上传自己的照片当人物参考（发给 AI 时一并上传）" : "我有角色参考图（发给 AI 时一并上传）"}
+                {s.onCamera === true ? "提示词锁定人物一致性（发给 AI 时连同上方角色照一并上传）" : "我有角色参考图（在提示词里加入人物锁定指令）"}
               </label>
               {s.hasCharRef && (
                 <input
@@ -1021,19 +1137,6 @@ export function CoverStudio() {
                   </div>
                 </div>
               )}
-
-              <label
-                className="studio-drop"
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  void onBaseFile(e.dataTransfer.files?.[0]);
-                }}
-              >
-                <input type="file" accept="image/*" onChange={(e) => void onBaseFile(e.target.files?.[0])} />
-                <ImagePlus />
-                <span>{base ? `已载入：${base.name}（点击更换或 Ctrl+V）` : "画好底图后，点这里上传、拖入或直接 Ctrl+V 粘贴"}</span>
-              </label>
 
               <details className="studio-fold">
                 <summary>本地测试 · 直连本地 GPT / OpenAI 接口一键出图</summary>
