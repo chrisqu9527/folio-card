@@ -1,7 +1,7 @@
 import JSZip from "jszip";
 import { fonts, cssFont } from "./fonts.ts";
 import { layoutCover } from "./layout.ts";
-import { canvasMeasure, clearMeasureCache, renderCover, type RenderAssets } from "./render.ts";
+import { canvasMeasure, clearMeasureCache, renderCover, type BaseTransform, type RenderAssets } from "./render.ts";
 import { platformOf, scenes } from "./sizes.ts";
 import type { LayoutInput, LayoutResult, Preset } from "./model.ts";
 
@@ -62,7 +62,8 @@ export async function exportFiles(input: LayoutInput, assets: RenderAssets): Pro
   await ensureFonts(input.preset, Object.values(input.content));
   const { canvas } = drawToNewCanvas(input, assets);
   const spec = scenes[input.scene];
-  const base = `${safeName(input.content.title)}-${spec.short}`;
+  // spec.short 里有「16:9」这类冒号，Windows 文件名不允许，换成 x。
+  const base = `${safeName(input.content.title)}-${spec.short.replace(/:/g, "x")}`;
   const files = [{ name: `${base}-${spec.width}x${spec.height}.png`, blob: await toBlob(canvas) }];
   if (spec.safe) files.push({ name: `${base}-方图-${spec.safe.w}x${spec.safe.h}.png`, blob: await toBlob(crop(canvas, spec.safe)) });
   return files;
@@ -74,12 +75,17 @@ export async function exportCover(input: LayoutInput, assets: RenderAssets) {
 }
 
 /** 一套设计与底图，代码自动重排出当前平台的全部标准尺寸（如 B站 16:9 + 4:3 + 3:4）打包 ZIP。 */
-export async function exportPlatformBundle(input: LayoutInput, assets: RenderAssets) {
+/**
+ * 代码重排导出本平台全部尺寸。每个尺寸用自己的缩放与位置（transformFor），
+ * 没单独调过的尺寸沿用默认居中裁切。
+ */
+export async function exportPlatformBundle(input: LayoutInput, assets: RenderAssets, transformFor?: (sceneId: string) => BaseTransform) {
   const platform = platformOf(input.scene);
   await ensureFonts(input.preset, Object.values(input.content));
   const zip = new JSZip();
   for (const sceneId of platform.scenes) {
-    const files = await exportFiles({ ...input, scene: sceneId }, assets);
+    const sizeAssets = transformFor ? { ...assets, transform: transformFor(sceneId) } : assets;
+    const files = await exportFiles({ ...input, scene: sceneId }, sizeAssets);
     for (const f of files) zip.file(f.name, f.blob);
   }
   const blob = await zip.generateAsync({ type: "blob" });
@@ -98,5 +104,5 @@ export async function exportBatch(input: LayoutInput, assets: RenderAssets, titl
     onProgress?.(i);
   }
   const blob = await zip.generateAsync({ type: "blob" });
-  download(blob, `FOLIO封面-${scenes[input.scene].short}-${titles.length}张.zip`);
+  download(blob, `FOLIO封面-${scenes[input.scene].short.replace(/:/g, "x")}-${titles.length}张.zip`);
 }

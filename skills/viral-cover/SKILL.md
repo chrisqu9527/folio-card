@@ -40,6 +40,9 @@ node --experimental-strip-types skills/viral-cover/scripts/cover.mjs \
   --scene bili \
   --archetype spectacle \
   --title "跌落谷底"
+
+# 已有底图时加 --has-image（或 --image-tone dark|light 说明底图明暗）；
+# 不加则按“还没放底图”体检，画面主视觉亮黄灯。命令行读不到真实像素，对比度按预设配色估算。
 ```
 
 ## 标准交互流程（两步确认 → 直接出图）

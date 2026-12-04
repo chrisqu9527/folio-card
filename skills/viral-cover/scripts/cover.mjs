@@ -55,6 +55,12 @@ if (hasFlag("--audit")) {
   const arch = archetypeById(archetype);
   const platform = platformOf(scene);
   const targetScenes = hasFlag("--all-sizes") ? platform.scenes : [scene];
+  // 命令行读不到真实画面：只有明确说明已有底图（--has-image / --image-tone）时才算放了图，
+  // 对比度也只能按预设配色估算，体检结果里会注明。
+  const imageToneFlag = getFlag("--image-tone", "");
+  const hasImage = hasFlag("--has-image") || imageToneFlag === "dark" || imageToneFlag === "light";
+  const imageTone = imageToneFlag === "light" ? "light" : "dark";
+  if (!hasImage) console.log("（未声明底图：按无底图体检。已有底图请加 --has-image，并用 --image-tone dark|light 说明底图明暗）");
   const preset = { ...defaultPreset, ...arch.studioPreset.palette, titleFont: arch.studioPreset.titleFont };
   for (const sid of targetScenes) {
     const input = {
@@ -62,8 +68,8 @@ if (hasFlag("--audit")) {
       template: arch.studioPreset.template,
       content: { title, subtitle: "", tag: "", issue: "" },
       preset,
-      hasImage: true,
-      imageTone: "dark",
+      hasImage,
+      imageTone,
     };
     const layout = layoutCover(input, nodeMeasure);
     const res = auditCover(input, layout, arch.id);
