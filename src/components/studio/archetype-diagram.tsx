@@ -135,7 +135,7 @@ export function ArchetypeDiagram({
           <rect width="320" height="180" fill="#0c0d10" />
           {/* 左侧超大粗体字区（占 48%） */}
           <text x="20" y="64" fill="#ffffff" fontSize="22" fontWeight="900">
-            {(headline || "超大粗体字").slice(0, 6)}
+            {(headline || "超大粗体字").slice(0, 10)}
           </text>
           <rect x="20" y="78" width="124" height="28" rx="5" fill="#ccff00" />
           <text x="28" y="97" fill="#0b0c0e" fontSize="13" fontWeight="900">

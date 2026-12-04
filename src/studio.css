@@ -781,6 +781,8 @@
   background: rgba(204, 255, 0, 0.14);
   color: #ccff00;
   border: 1px solid rgba(204, 255, 0, 0.35);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .vh-links {
   display: flex;
@@ -808,6 +810,8 @@
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
   border: 1px solid transparent;
   transition: transform 0.16s ease, background 0.16s ease, border-color 0.16s ease;
 }
@@ -1340,7 +1344,12 @@
 }
 @media (max-width: 720px) {
   .vh-nav {
-    padding: 12px 16px;
+    padding: 10px 14px;
+    gap: 8px;
+  }
+  .vh-nav .vh-btn {
+    padding: 7px 12px;
+    font-size: 12.5px;
   }
   .vh-links {
     display: none;
