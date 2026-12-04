@@ -1613,3 +1613,33 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* 本地测试：直连本地 GPT / OpenAI 兼容生图面板 */
+.studio-local-gpt {
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding-top: 12px;
+}
+.studio-local-gpt summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: #ccff00;
+  user-select: none;
+}
+.studio-local-gpt-body {
+  margin-top: 12px;
+  display: grid;
+  gap: 12px;
+}
+.studio-gen-preview {
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  max-width: 560px;
+  background: #0b0c0e;
+}
+.studio-gen-preview img {
+  width: 100%;
+  height: auto;
+  display: block;
+}

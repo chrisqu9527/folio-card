@@ -73,13 +73,86 @@ export function CoverStudio() {
   const [busy, setBusy] = useState<string | null>(null);
   const [batch, setBatch] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // 本地/自带 Key 直连生图测试状态（配置仅存在浏览器 localStorage，不上传服务器）
+  const [apiBase, setApiBase] = useState("https://api.openai.com/v1");
+  const [apiKey, setApiKey] = useState("");
+  const [apiModel, setApiModel] = useState("gpt-image-1");
+  const [genBusy, setGenBusy] = useState(false);
+  const [genUrl, setGenUrl] = useState<string | null>(null);
+  const [genError, setGenError] = useState<string | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const squareRef = useRef<HTMLCanvasElement>(null);
   const feedRef = useRef<HTMLCanvasElement>(null);
   const renderId = useRef(0);
   const promptCopy = useCopy();
 
-  useEffect(() => setHydrated(true), []);
+  useEffect(() => {
+    setHydrated(true);
+    try {
+      const saved = JSON.parse(localStorage.getItem("folio-local-gpt") || "{}");
+      if (saved.apiBase) setApiBase(saved.apiBase);
+      if (saved.apiKey) setApiKey(saved.apiKey);
+      if (saved.apiModel) setApiModel(saved.apiModel);
+    } catch {
+      // 忽略本地存储读取异常
+    }
+  }, []);
+
+  function saveLocalApi(next: { apiBase?: string; apiKey?: string; apiModel?: string }) {
+    const merged = { apiBase, apiKey, apiModel, ...next };
+    if (next.apiBase !== undefined) setApiBase(next.apiBase);
+    if (next.apiKey !== undefined) setApiKey(next.apiKey);
+    if (next.apiModel !== undefined) setApiModel(next.apiModel);
+    try {
+      localStorage.setItem("folio-local-gpt", JSON.stringify(merged));
+    } catch {
+      // 忽略本地存储写入异常
+    }
+  }
+
+  /** 本地测试：直接调用用户提供的 OpenAI/本地 GPT 兼容生图接口。 */
+  async function runLocalGenerate() {
+    if (!apiBase.trim()) {
+      setGenError("请先填写 API Base URL（例如 https://api.openai.com/v1 或本地代理地址）");
+      return;
+    }
+    setGenBusy(true);
+    setGenError(null);
+    try {
+      const size = spec.orientation === "portrait" ? "1024x1536" : "1536x1024";
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (apiKey.trim()) headers.Authorization = `Bearer ${apiKey.trim()}`;
+      const endpoint = `${apiBase.trim().replace(/\/+$/, "")}/images/generations`;
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ model: apiModel.trim() || "gpt-image-1", prompt: activePrompt, size, n: 1 }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { data?: { b64_json?: string; url?: string }[]; error?: { message?: string } };
+      if (!res.ok) throw new Error(data.error?.message || `请求失败（HTTP ${res.status}）`);
+      const first = data.data?.[0];
+      const src = first?.b64_json ? `data:image/png;base64,${first.b64_json}` : first?.url;
+      if (!src) throw new Error("接口未返回图片数据");
+      setGenUrl(src);
+    } catch (e) {
+      setGenError((e as Error).message || "生图请求失败，请检查接口地址、跨域(CORS)或 Key");
+    } finally {
+      setGenBusy(false);
+    }
+  }
+
+  /** 把本地测试生成的图片直接载入排字画布并切到排字模式。 */
+  async function sendGeneratedToCompose() {
+    if (!genUrl) return;
+    try {
+      const img = await loadImage(genUrl);
+      setBase({ img, tone: imageTone(img), name: "AI 生成封面" });
+      setTransform({ scale: 1, offsetX: 0, offsetY: 0 });
+      s.setWorkspace("compose");
+    } catch (e) {
+      setGenError((e as Error).message || "载入画布失败");
+    }
+  }
 
   const spec = scenes[s.scene] ?? scenes.bili;
   const platform = platformOf(spec.id);
@@ -546,6 +619,53 @@ export function CoverStudio() {
                   已有底图？去代码排字导出 →
                 </button>
               </div>
+
+              <details className="studio-local-gpt">
+                <summary>本地测试 · 直连本地 GPT / OpenAI 兼容生图接口（Key 仅存本机浏览器）</summary>
+                <div className="studio-local-gpt-body">
+                  <div className="studio-row">
+                    <label className="studio-field">
+                      API Base URL
+                      <input
+                        value={apiBase}
+                        placeholder="https://api.openai.com/v1 或 http://127.0.0.1:8000/v1"
+                        onChange={(e) => saveLocalApi({ apiBase: e.target.value })}
+                      />
+                    </label>
+                    <label className="studio-field">
+                      API Key（本地代理无鉴权可留空）
+                      <input type="password" value={apiKey} placeholder="sk-..." onChange={(e) => saveLocalApi({ apiKey: e.target.value })} />
+                    </label>
+                    <label className="studio-field studio-narrow">
+                      模型
+                      <input value={apiModel} placeholder="gpt-image-1" onChange={(e) => saveLocalApi({ apiModel: e.target.value })} />
+                    </label>
+                  </div>
+                  <div className="studio-row">
+                    <button className="studio-btn studio-primary" disabled={genBusy} onClick={() => void runLocalGenerate()}>
+                      <Sparkles />
+                      {genBusy ? "正在调用生图接口…" : `按当前 ${spec.sizeLabel} 直接测试出图`}
+                    </button>
+                    {genUrl && (
+                      <>
+                        <button className="studio-btn" onClick={() => void sendGeneratedToCompose()}>
+                          送进「2 · 排字画布」看 200px 体检 →
+                        </button>
+                        <a className="studio-btn" href={genUrl} download={`FOLIO-${spec.short}-测试封面.png`}>
+                          <Download />
+                          保存图片
+                        </a>
+                      </>
+                    )}
+                  </div>
+                  {genError && <p className="studio-note is-warn">{genError}</p>}
+                  {genUrl && (
+                    <div className="studio-gen-preview">
+                      <img src={genUrl} alt="本地 GPT 测试生成封面" />
+                    </div>
+                  )}
+                </div>
+              </details>
             </section>
           </main>
         </div>

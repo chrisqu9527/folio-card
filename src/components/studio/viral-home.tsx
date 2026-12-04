@@ -35,10 +35,13 @@ const EXAMPLE_VISUAL: Record<string, { thumb: string; ratios: string[] }> = {
  * 视觉优先：真实百万播放大片墙 + 视觉化爆款原型 + 一键试玩卡片 + 沉浸式案例画廊。
  */
 export function ViralCoverHome() {
+  const [platformFilter, setPlatformFilter] = useState<"all" | "B站" | "YouTube">("all");
   const [filter, setFilter] = useState<"all" | ArchetypeId>("all");
   const s = useStudio();
 
-  const shownCases = filter === "all" ? viralCases : viralCases.filter((c) => c.archetype === filter);
+  const shownCases = viralCases.filter(
+    (c) => (platformFilter === "all" || c.platform === platformFilter) && (filter === "all" || c.archetype === filter),
+  );
 
   function tryExample(ex: GuidedExample) {
     s.setWorkspace("prompt");
@@ -140,16 +143,16 @@ export function ViralCoverHome() {
             </div>
             <div className="vh-stage-sub-row">
               <div className="vh-stage-sub">
-                <img src="https://i.ytimg.com/vi/i30jVPqQeOM/hqdefault.jpg" alt="1078万播放贴脸情绪特写" />
-                <span className="vh-chip-dark">1078万 · 0字特写</span>
+                <img src="/viral-cases/BV1x54y1e7zf.jpg" alt="6591万播放 B站东方奇观封面" />
+                <span className="vh-chip-dark">B站 6591万 · 0字奇观</span>
               </div>
               <div className="vh-stage-sub">
-                <img src="https://i.ytimg.com/vi/1UufaK3pQMg/hqdefault.jpg" alt="1170万播放极简大字报" />
-                <span className="vh-chip-dark">1170万 · 93.9x</span>
+                <img src="/viral-cases/BV1BK411L7DJ.jpg" alt="2366万播放 B站人物特写封面" />
+                <span className="vh-chip-dark">B站 2366万 · 人物IP</span>
               </div>
               <div className="vh-stage-sub">
                 <img src="https://i.ytimg.com/vi/NIk_0AW5hFU/hqdefault.jpg" alt="1790万播放极简黑底隐喻" />
-                <span className="vh-chip-dark">1790万 · 极简黑底</span>
+                <span className="vh-chip-dark">YT 1790万 · 极简黑底</span>
               </div>
             </div>
           </div>
@@ -252,19 +255,33 @@ export function ViralCoverHome() {
         <section id="gallery" className="vh-sec">
           <div className="vh-sec-head">
             <div>
-              <span className="vh-kicker">1M+ VIRAL GALLERY</span>
-              <h2>真实百万播放爆款墙</h2>
+              <span className="vh-kicker">1M+ VIRAL GALLERY · B站 + YOUTUBE</span>
+              <h2>真实百万 / 千万播放爆款墙</h2>
             </div>
-            <div className="vh-tabs" role="tablist" aria-label="按原型筛选爆款">
-              <button role="tab" aria-selected={filter === "all"} className={filter === "all" ? "is-on" : ""} onClick={() => setFilter("all")}>
-                全部（{viralCases.length}）
-              </button>
-              {viralArchetypes.map((a) => (
-                <button key={a.id} role="tab" aria-selected={filter === a.id} className={filter === a.id ? "is-on" : ""} onClick={() => setFilter(a.id)}>
-                  {a.name}
+            <div className="vh-tabs" role="tablist" aria-label="按平台筛选爆款">
+              {(["all", "B站", "YouTube"] as const).map((pf) => (
+                <button
+                  key={pf}
+                  role="tab"
+                  aria-selected={platformFilter === pf}
+                  className={platformFilter === pf ? "is-on" : ""}
+                  onClick={() => setPlatformFilter(pf)}
+                >
+                  {pf === "all" ? `全平台（${viralCases.length}）` : pf === "B站" ? `B站千万爆款（${viralCases.filter((x) => x.platform === "B站").length}）` : `YouTube 百万爆款（${viralCases.filter((x) => x.platform === "YouTube").length}）`}
                 </button>
               ))}
             </div>
+          </div>
+
+          <div className="vh-tabs" role="tablist" aria-label="按原型筛选爆款">
+            <button role="tab" aria-selected={filter === "all"} className={filter === "all" ? "is-on" : ""} onClick={() => setFilter("all")}>
+              全部原型
+            </button>
+            {viralArchetypes.map((a) => (
+              <button key={a.id} role="tab" aria-selected={filter === a.id} className={filter === a.id ? "is-on" : ""} onClick={() => setFilter(a.id)}>
+                {a.name}
+              </button>
+            ))}
           </div>
 
           <div className="vh-gallery">
@@ -274,7 +291,9 @@ export function ViralCoverHome() {
                 <article key={c.id} className="vh-case">
                   <div className="vh-case-media">
                     <img src={c.thumbUrl} alt={c.title} loading="lazy" decoding="async" />
-                    <span className="vh-chip-dark">{c.viewsLabel}</span>
+                    <span className="vh-chip-dark">
+                      {c.platform} · {c.viewsLabel}
+                    </span>
                     <span className="vh-chip-red">{c.outlierLabel}</span>
                   </div>
                   <div className="vh-case-content">
