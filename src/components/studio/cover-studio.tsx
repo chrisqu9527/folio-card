@@ -418,14 +418,48 @@ export function CoverStudio() {
                       s.setTemplate(a.studioTemplate);
                     }}
                   >
-                    <div className="studio-arch-top">
-                      <strong>{a.name}</strong>
-                      <em>{a.outlier}</em>
+                    <div className="studio-arch-thumb">
+                      <img src={a.sampleThumb} alt={a.name} loading="lazy" decoding="async" />
+                      <span className="studio-arch-badge">{a.outlier}</span>
+                      <span className={`studio-arch-guide is-${a.id}`} aria-hidden="true">
+                        <i>{a.titlePosLabel}</i>
+                      </span>
                     </div>
-                    <span>适配：{a.bestFor}</span>
-                    <small>{a.shotRule}</small>
+                    <div className="studio-arch-body">
+                      <strong>{a.name}</strong>
+                      <span>{a.subjectPosLabel}</span>
+                      <small>{a.bestFor}</small>
+                    </div>
                   </button>
                 ))}
+              </div>
+
+              <div className="studio-arch-detail" aria-label="当前原型构图与标题拆解">
+                <div className="studio-arch-rules">
+                  <div>
+                    <em>如何构图</em>
+                    <p>{activeArchetype.shotRule}</p>
+                  </div>
+                  <div>
+                    <em>标题放哪</em>
+                    <p>{activeArchetype.textRule}</p>
+                  </div>
+                  <div>
+                    <em>配色与安全区</em>
+                    <p>{activeArchetype.colorRule}</p>
+                  </div>
+                </div>
+                <div className="studio-arch-examples">
+                  {activeArchetype.examples.map((ex) => (
+                    <figure key={ex.thumb} className="studio-arch-ex">
+                      <img src={ex.thumb} alt={ex.note} loading="lazy" decoding="async" />
+                      <figcaption>
+                        <b>{ex.views}</b>
+                        <span>{ex.note}</span>
+                      </figcaption>
+                    </figure>
+                  ))}
+                </div>
               </div>
             </section>
 

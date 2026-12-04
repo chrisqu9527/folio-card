@@ -1451,3 +1451,165 @@
 .studio-canvas-wrap {
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
 }
+
+/* ── 第一步 5 大实证爆款原型：真实案例图 + 构图/标题位置标线 + 拆解面板 ── */
+.studio-archetypes {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+.studio-archetypes button {
+  padding: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 0;
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.16s ease;
+}
+.studio-archetypes button:hover {
+  transform: translateY(-2px);
+}
+.studio-arch-thumb {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: #0b0c0e;
+  overflow: hidden;
+}
+.studio-arch-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.studio-arch-badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: rgba(11, 12, 14, 0.85);
+  color: #ccff00;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.studio-arch-guide {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(11, 12, 14, 0.12) 0%, rgba(11, 12, 14, 0.72) 100%);
+  display: flex;
+  align-items: flex-end;
+  padding: 6px;
+}
+.studio-arch-guide i {
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(204, 255, 0, 0.18);
+  border: 1px dashed rgba(204, 255, 0, 0.75);
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.studio-arch-body {
+  padding: 10px 11px 12px;
+  display: grid;
+  gap: 4px;
+  align-content: start;
+}
+.studio-arch-body strong {
+  font-size: 13.5px;
+  line-height: 1.3;
+  white-space: nowrap;
+  color: #fff;
+}
+.studio-arch-body span {
+  font-size: 11.5px;
+  color: #ccff00;
+  line-height: 1.35;
+}
+.studio-arch-body small {
+  font-size: 11px;
+  color: rgba(244, 245, 247, 0.56);
+  line-height: 1.4;
+}
+.studio-arch-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 14px;
+  padding: 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.studio-arch-rules {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+.studio-arch-rules em {
+  display: inline-block;
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 700;
+  color: #ccff00;
+  margin-bottom: 3px;
+}
+.studio-arch-rules p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: rgba(244, 245, 247, 0.8);
+}
+.studio-arch-examples {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-content: start;
+}
+.studio-arch-ex {
+  margin: 0;
+  border-radius: 9px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #0b0c0e;
+}
+.studio-arch-ex img {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  display: block;
+}
+.studio-arch-ex figcaption {
+  padding: 7px 8px;
+  display: grid;
+  gap: 2px;
+}
+.studio-arch-ex b {
+  font-size: 11px;
+  color: #ccff00;
+}
+.studio-arch-ex span {
+  font-size: 11px;
+  color: rgba(244, 245, 247, 0.68);
+  line-height: 1.35;
+}
+@media (max-width: 1200px) {
+  .studio-archetypes {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .studio-arch-detail {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 720px) {
+  .studio-archetypes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
