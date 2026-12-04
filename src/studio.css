@@ -1356,3 +1356,98 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ── /studio 封面工坊统一至 Editorial Dark Studio 现代时尚暗黑设计系统 ───── */
+.studio {
+  --color-bg: #0b0c0e;
+  --color-surface: #131519;
+  --color-fg: #f4f5f7;
+  --color-muted: rgba(244, 245, 247, 0.62);
+  --color-border: rgba(255, 255, 255, 0.1);
+  --color-brand-gold: #ccff00;
+  --color-ring: #ccff00;
+  color-scheme: dark;
+  color: var(--color-fg);
+  background:
+    radial-gradient(760px 380px at 82% -6%, rgba(204, 255, 0, 0.08), transparent 64%),
+    #0b0c0e;
+}
+.studio-top {
+  background: rgba(11, 12, 14, 0.84);
+  backdrop-filter: blur(14px);
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+}
+.studio-panel {
+  background: #101216;
+  border-right-color: rgba(255, 255, 255, 0.08);
+}
+.studio-mode-tabs {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+.studio-mode-tabs button.is-on {
+  background: #ccff00;
+  color: #0b0c0e;
+}
+.studio-primary {
+  background: #ccff00;
+  color: #0b0c0e;
+  border-color: #ccff00;
+}
+.studio-primary:hover:not(:disabled) {
+  background: #d8ff3d;
+  border-color: #d8ff3d;
+}
+.studio-btn {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.12);
+  transition: border-color 0.16s ease, background 0.16s ease, transform 0.16s ease;
+}
+.studio-btn:hover:not(:disabled) {
+  border-color: rgba(204, 255, 0, 0.55);
+  background: rgba(255, 255, 255, 0.09);
+}
+.studio-seg .is-on,
+.studio-templates .is-on,
+.studio-platforms .is-on,
+.studio-archetypes button.is-on {
+  border-color: #ccff00;
+  box-shadow: inset 0 0 0 1px #ccff00;
+  background: rgba(204, 255, 0, 0.07);
+}
+.studio-chips .is-on {
+  background: #ccff00;
+  color: #0b0c0e;
+  border-color: #ccff00;
+  font-weight: 700;
+}
+.studio-card {
+  background: #131519;
+  border-color: rgba(255, 255, 255, 0.09);
+  border-radius: 14px;
+}
+.studio-prompt {
+  background: #0b0c0e;
+  border-color: rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+}
+.studio-prompt pre {
+  color: #e9edf2;
+}
+.studio-library-grid button.is-on {
+  border-color: #ccff00;
+  box-shadow: 0 0 0 2px rgba(204, 255, 0, 0.35);
+}
+.studio-field input,
+.studio-field textarea,
+.studio-field select {
+  background: #0b0c0e;
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #f4f5f7;
+}
+.studio-toggle input[type="checkbox"] {
+  accent-color: #ccff00;
+}
+.studio-canvas-wrap {
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+}
