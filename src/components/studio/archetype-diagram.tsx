@@ -151,8 +151,83 @@ export function ArchetypeDiagram({
         </>
       )}
 
-      {/* 右下角 22% 时长安全区标注 */}
-      {showSafe && (
+      {archetype === "wx-editorial" && (
+        <>
+          {/* 左侧 58% 纯白杂志留白区 */}
+          <rect x="0" y="0" width="186" height="180" fill="#f7f6f2" />
+          {/* 右侧 42% 1:1 自然光实拍主体区 */}
+          <rect x="186" y="0" width="134" height="180" fill="#e6dfd5" />
+          <rect x="206" y="42" width="94" height="62" rx="6" fill="#2c333f" />
+          <rect x="212" y="48" width="82" height="46" rx="3" fill="#dce6f2" />
+          <ellipse cx="253" cy="134" rx="42" ry="16" fill="#ffffff" fillOpacity="0.88" />
+          <circle cx="282" cy="128" r="10" fill="#a45a2a" fillOpacity="0.82" />
+          {/* 右侧 1:1 次条安全区标注 */}
+          <rect x="188" y="4" width="128" height="172" rx="4" fill="none" stroke="#a45a2a" strokeWidth="1.4" strokeDasharray="4 3" />
+          <text x="252" y="168" textAnchor="middle" fill="#7c3f1d" fontSize="9" fontWeight="700">
+            右侧 1:1 实拍安全区
+          </text>
+          {/* 左侧账号名 + 2~3 行深蓝+暖棕重点色标题 */}
+          <text x="16" y="34" fill="#6b7280" fontSize="9.5" fontWeight="700">
+            账号名 · 专栏
+          </text>
+          <text x="16" y="68" fill="#182b49" fontSize="15.5" fontWeight="900">
+            {(headline || "3篇10万+后，").slice(0, 10)}
+          </text>
+          <text x="16" y="94" fill="#a45a2a" fontSize="15.5" fontWeight="900">
+            爆款封面重点色
+          </text>
+          <text x="16" y="120" fill="#182b49" fontSize="15.5" fontWeight="900">
+            左对齐 2–3 行
+          </text>
+          <text x="16" y="158" fill="#787f8a" fontSize="9">
+            左 58% 留白排字 · 右 42% 实拍防限流
+          </text>
+        </>
+      )}
+
+      {archetype === "wx-interact" && (
+        <>
+          <rect width="320" height="180" fill="#e8f3ee" />
+          {/* 顶部人物背后渐变超大产品名 */}
+          <text x="160" y="54" textAnchor="middle" fill="#2f6653" fillOpacity="0.72" fontSize="24" fontWeight="900">
+            {(headline || "Douyin CLI").slice(0, 14)}
+          </text>
+          {/* 前景人物/IP 剪影轻轻遮挡文字 */}
+          <ellipse cx="222" cy="86" rx="28" ry="32" fill="#24473b" fillOpacity="0.88" />
+          <path d="M174 180 C180 128, 264 128, 270 180 Z" fill="#356857" />
+          {/* 破次元实物隐喻道具 */}
+          <rect x="64" y="84" width="104" height="66" rx="10" fill="#151c24" stroke="#4e8c72" strokeWidth="2" />
+          <rect x="76" y="100" width="58" height="7" rx="3" fill="#4ade80" />
+          <rect x="76" y="114" width="76" height="6" rx="3" fill="#ffffff" fillOpacity="0.5" />
+          <rect x="76" y="127" width="44" height="6" rx="3" fill="#ccff00" />
+          <text x="16" y="166" fill="#2c5949" fontSize="9.5" fontWeight="700">
+            浅色柔光 + 人物压字 + 实物互动隐喻
+          </text>
+        </>
+      )}
+
+      {archetype === "wx-polaroid" && (
+        <>
+          <rect width="320" height="180" fill="#1d4ed8" />
+          {/* 拍立得纯色相框 + 顶角定位圆点 */}
+          <circle cx="24" cy="18" r="3.5" fill="#ffffff" fillOpacity="0.75" />
+          <circle cx="296" cy="18" r="3.5" fill="#ffffff" fillOpacity="0.75" />
+          <rect x="34" y="24" width="252" height="114" rx="10" fill="#eff6ff" />
+          {/* 中央 3D 图标 / Q版吉祥物 */}
+          <circle cx="160" cy="78" r="32" fill="#3b82f6" fillOpacity="0.2" stroke="#2563eb" strokeWidth="2.5" />
+          <rect x="142" y="60" width="36" height="36" rx="9" fill="#2563eb" />
+          <text x="160" y="83" textAnchor="middle" fill="#ffffff" fontSize="14" fontWeight="900">
+            3D
+          </text>
+          {/* 底部 2~4 字斜体白字栏目词 */}
+          <text x="160" y="166" textAnchor="middle" fill="#ffffff" fontSize="22" fontWeight="900" fontStyle="italic">
+            {(headline || "干货").slice(0, 6)}
+          </text>
+        </>
+      )}
+
+      {/* 右下角 22% 时长安全区标注（仅视频原型显示） */}
+      {showSafe && !archetype.startsWith("wx-") && (
         <g>
           <rect x="252" y="146" width="58" height="24" rx="5" fill="#0b0c0e" fillOpacity="0.88" stroke="#ccff00" strokeOpacity="0.75" strokeDasharray="3 2" />
           <text x="281" y="162" textAnchor="middle" fill="#ccff00" fontSize="10" fontWeight="700">

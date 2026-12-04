@@ -5,7 +5,9 @@
  */
 import type { FontId, Palette, TemplateId } from "./model.ts";
 
-export type ArchetypeId = "closeup" | "spectacle" | "split50" | "evidence" | "typography";
+export type VideoArchetypeId = "closeup" | "spectacle" | "split50" | "evidence" | "typography";
+export type WechatArchetypeId = "wx-editorial" | "wx-interact" | "wx-polaroid";
+export type ArchetypeId = VideoArchetypeId | WechatArchetypeId;
 
 export interface ViralArchetype {
   id: ArchetypeId;
@@ -173,6 +175,92 @@ export const viralArchetypes: ViralArchetype[] = [
   },
 ];
 
+/**
+ * 基于 21 篇头部微信公众号实战封面样本沉淀的 3 大公众号专属实证流派（完全去名化，只保留通用版式规律）。
+ */
+export const wechatArchetypes: ViralArchetype[] = [
+  {
+    id: "wx-editorial",
+    name: "左文右图杂志实拍",
+    enName: "WeChat Editorial Split",
+    share: "新号主力",
+    outlier: "3篇10万+实证",
+    bestFor: "公众号新号/中小号、深度干货、AI与职场观察（防 AI 限流）",
+    maxTitleChars: 19,
+    shotRule: "右侧 42%（刚好 1:1 正方形）放真实摄影照片或产品实拍，左侧 58% 向左延展纯白/浅灰干净留白排版区",
+    textRule: "12–19 个字分 2–3 行左对齐粗体无衬线，各行同字号，用 1 个和右侧画面呼应的重点色高亮关键词；顶部放极小账号名",
+    gapRule: "大号可不写字，新号/中小号必须靠清晰标题+重点色在推荐流抢点击率，同时右侧 1:1 裁切零裁字",
+    colorRule: "高明度自然光实拍风，严格 1 个深基础色（如深藏青）+ 1 个画面取色重点色（如暖棕/砖橙/钴蓝）",
+    safeRule: "头条发 900×383 图文并茂，次条/合集裁右侧 1:1 完整保留实拍主体、文字零侵入",
+    modelPrompt:
+      "极简高明度杂志实景摄影风格，自然窗光，核心真实办公桌、笔记本电脑或产品实拍主体稳稳放在画面右侧42%的方形区域内，左侧58%自然向左延展为极度干净的纯白透光纱帘或浅灰墙面留白空间，克制真实、无AI塑料感、严禁任何文字或水印",
+    titlePosLabel: "标题：左侧 58% 左对齐",
+    subjectPosLabel: "主体：右侧 42%（1:1 区）",
+    studioPreset: {
+      template: "split",
+      palette: { paper: "#f8f7f4", ink: "#182b49", accent: "#a45a2a" },
+      titleFont: "sans",
+    },
+    references: [
+      { label: "杂志实拍左文右图范例", views: "多篇 10万+ 验证", note: "左侧纯白留白排3行深蓝暖棕标题，右侧1:1自然光实拍主体", url: "" },
+    ],
+  },
+  {
+    id: "wx-interact",
+    name: "破次元互动杂志风",
+    enName: "WeChat IP Interaction",
+    share: "个人IP主力",
+    outlier: "高辨识审美",
+    bestFor: "强个人IP号、AI工具实测、设计审美与评测头条",
+    maxTitleChars: 12,
+    shotRule: "高明度柔光工作室底，真人或专属 IP 形象居中偏右出镜，并与画面里的概念实物/插画道具产生真实物理互动",
+    textRule: "只写 1 个极简产品/模型名或核心词（如 Douyin CLI / 角色设定模板），绝不写长句情绪口号；文字放人物后方做杂志遮挡景深",
+    gapRule: "把抽象卖点做成一眼看懂的实物隐喻（拍立得墙、对比滑块、终端玻璃屏），靠高级审美拉高信任感",
+    colorRule: "浅薄荷绿、奶油白或浅紫白清新柔光为主，大字用同色系垂直渐变融入背景",
+    safeRule: "主体集中在正中，2.35:1 用单行大字，1:1 转发/合集重排为双行居中不切头切字",
+    modelPrompt:
+      "高明度浅薄荷绿或柔光工作室背景，画面偏中右侧为微笑人物或原创IP角色正在与画面中央的精致概念道具、悬浮玻璃屏或手绘插画实物产生自然动作互动，顶部与背景保留干净明亮的浅色留白空间，杂志级通透光影，画面中严禁出现任何文字",
+    titlePosLabel: "标题：顶部居中产品短词",
+    subjectPosLabel: "主体：居中偏右破次元互动",
+    studioPreset: {
+      template: "fullbleed",
+      palette: { paper: "#eef6f2", ink: "#24473b", accent: "#4e8c72" },
+      titleFont: "sans",
+    },
+    references: [
+      { label: "柔光破次元互动范例", views: "高辨识个人IP", note: "浅薄荷柔光+人物与概念实物互动+背后渐变产品名", url: "" },
+    ],
+  },
+  {
+    id: "wx-polaroid",
+    name: "拍立得栏目框 / 3D 品牌风",
+    enName: "WeChat Polaroid & 3D Brand",
+    share: "日更效率主力",
+    outlier: "系列化强识别",
+    bestFor: "日更干货号、职场效率、工具合集、矩阵次条批量出图",
+    maxTitleChars: 6,
+    shotRule: "高饱和纯色拍立得相框配中央 3D 图标/Q版吉祥物，或青蓝科技渐变横幅配左上角品牌双拼角标",
+    textRule: "仅放 2–4 字极简栏目词（干货 / 实测 / AI / CLI）或单个英文工具名，白色粗斜体压底，绝不堆长句",
+    gapRule: "靠高度统一的系列化边框和 3D 符号建立账号肌肉记忆，老读者刷订阅号一眼认出",
+    colorRule: "高饱和橙/钴蓝/正红相框或冷调青蓝科技渐变，干净明亮、商业效率感强",
+    safeRule: "1:1 拍立得构图天然 100% 适配转发和次条，零裁切风险",
+    modelPrompt:
+      "干净明亮的现代3D商业渲染与科技质感，画面中央放置一个精致的3D萌系吉祥物、发光产品图标或悬浮科技UI卡片，搭配简洁柔和的纯色或青蓝渐变光影背景，构图饱满居中，四周干净留白，严禁任何文字和Logo",
+    titlePosLabel: "标题：2–4 字栏目词 / 工具名",
+    subjectPosLabel: "主体：居中 3D 图标/吉祥物",
+    studioPreset: {
+      template: "series",
+      palette: { paper: "#f6f8fc", ink: "#0f2942", accent: "#2563eb" },
+      titleFont: "huangyou",
+    },
+    references: [
+      { label: "拍立得与 3D 品牌横幅范例", views: "日更效率号主力", note: "青蓝科技渐变+3D吉祥物+单产品词 / 1:1纯色拍立得2字栏目框", url: "" },
+    ],
+  },
+];
+
+export const allArchetypes: ViralArchetype[] = [...viralArchetypes, ...wechatArchetypes];
+
 export function archetypeById(id: ArchetypeId): ViralArchetype {
-  return viralArchetypes.find((a) => a.id === id) ?? viralArchetypes[0];
+  return allArchetypes.find((a) => a.id === id) ?? viralArchetypes[0];
 }

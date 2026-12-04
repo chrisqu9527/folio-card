@@ -242,6 +242,46 @@ export function suggestCoverTexts(title: string, archetype: ArchetypeId, subject
   const clean = cleanTitle(title || subject);
   if (!clean) return [];
 
+  // 公众号 3 大实证流派专属短字/标题提取逻辑
+  if (archetype === "wx-editorial") {
+    const trimmed = clean.replace(/[！!？?]+$/, "");
+    const out: string[] = [];
+    if (charLen(trimmed) <= 20) out.push(trimmed);
+    else out.push([...trimmed].slice(0, 18).join(""));
+    const parts = clauses(trimmed);
+    if (parts.length >= 2) {
+      const compact = `${parts[0]}，${parts[1]}`;
+      if (!out.includes(compact) && charLen(compact) <= 20) out.push(compact);
+    }
+    const shortPick = parts.find((c) => charLen(c) >= 6 && charLen(c) <= 14);
+    if (shortPick && !out.includes(shortPick)) out.push(shortPick);
+    return out.slice(0, 3);
+  }
+  if (archetype === "wx-interact") {
+    const out: string[] = [];
+    const prod = clean.match(/[A-Za-z][A-Za-z0-9._-]*(?:\s+[A-Za-z0-9._-]+){0,2}/);
+    if (prod && prod[0].trim().length >= 3) out.push(prod[0].trim());
+    const parts = clauses(clean.replace(/[《》]/g, ""));
+    for (const c of parts) {
+      if (charLen(c) >= 3 && charLen(c) <= 10 && !out.includes(c)) out.push(c);
+      if (out.length === 3) break;
+    }
+    if (out.length === 0) out.push([...clean].slice(0, 8).join(""));
+    return out.slice(0, 3);
+  }
+  if (archetype === "wx-polaroid") {
+    const out: string[] = [];
+    const prod = clean.match(/[A-Za-z][A-Za-z0-9.-]{1,10}/);
+    if (prod) out.push(prod[0].toUpperCase());
+    if (/实测|评测|体验/.test(clean)) out.push("实测");
+    if (/教程|指南|经验|方法|技巧/.test(clean)) out.push("干货");
+    for (const fallback of ["AI", "干货", "实测"]) {
+      if (!out.includes(fallback)) out.push(fallback);
+      if (out.length === 3) break;
+    }
+    return out.slice(0, 3);
+  }
+
   const pool = new Map<string, number>();
   const add = (t: string | null | undefined, bonus = 0) => {
     const v = (t ?? "").trim();
@@ -313,8 +353,34 @@ export interface PlanInput {
   onCamera: boolean | null;
 }
 
-/** 根据领域和露脸，给出 2–3 套方案；露脸的人把“贴脸情绪特写”放第一。 */
+/** 根据平台、领域和是否露脸，给出 3 套最对味的封面方案。公众号自动切入公众号 3 大实证流派。 */
 export function suggestPlans(input: PlanInput): CoverPlan[] {
+  if (input.scene === "wechat") {
+    const wxOrder: ArchetypeId[] =
+      input.onCamera === true
+        ? ["wx-interact", "wx-editorial", "wx-polaroid"]
+        : ["wx-editorial", "wx-polaroid", "wx-interact"];
+    const wxReasons: Record<string, string> = {
+      "wx-editorial": "公众号新号/干货最稳打法：左侧 58% 留白排 2–3 行重点色标题，右侧 1:1 放真实照片（避开纯 AI 封面限流，次条裁切零切字）。",
+      "wx-interact":
+        input.onCamera === true
+          ? "你会露脸：高明度柔光底 + 真人破次元互动 + 背后渐变大字产品名，建立强个人辨识度。"
+          : "高明度柔光概念互动 + 背后渐变产品短词，不露真人也可用固定 IP 或手部与道具互动，高级感强。",
+      "wx-polaroid": "高饱和 1:1 拍立得栏目框 / 3D 品牌横幅，只写 2–4 字栏目词（如 干货 / AI / 实测），30 秒批量出统一系列感。",
+    };
+    return wxOrder.map((id) => {
+      const arch = archetypeById(id);
+      return {
+        archetype: id,
+        name: arch.name,
+        reason: wxReasons[id] ?? arch.bestFor,
+        coverTexts: suggestCoverTexts(input.title, id, input.subject),
+        needsFace: id === "wx-interact" && input.onCamera === true,
+        generic: false,
+      };
+    });
+  }
+
   const d = domainById(input.domain);
   let order = [...d.archetypes];
   if (input.onCamera === true) {

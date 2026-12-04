@@ -22,7 +22,7 @@ import { useStudio, presetFromJson, presetToJson } from "@/lib/studio/store";
 import { defaultContent, templateList, palettes } from "@/lib/studio/defaults";
 import { fontList } from "@/lib/studio/fonts";
 import { platformList, platformOf, scenes } from "@/lib/studio/sizes";
-import { archetypeById, viralArchetypes, type ArchetypeId } from "@/lib/studio/archetypes";
+import { archetypeById, viralArchetypes, wechatArchetypes, type ArchetypeId } from "@/lib/studio/archetypes";
 import { auditCover, type CoverAudit } from "@/lib/studio/audit";
 import { buildBasePrompt, buildDirectCoverPrompt, styleOptions } from "@/lib/studio/prompt";
 import { buildLibraryPrompt } from "@/lib/studio/library";
@@ -628,6 +628,11 @@ export function CoverStudio() {
                           s.setScene(p.scenes[0]);
                           const firstNo = p.recommended.libraryNos.find((no) => !!entryByNo(no)) ?? null;
                           if (firstNo) s.setLibraryNo(firstNo);
+                          if (p.id === "wechat" && !s.archetype.startsWith("wx-")) {
+                            selectArchetype(s.onCamera === true ? "wx-interact" : "wx-editorial");
+                          } else if (p.id !== "wechat" && s.archetype.startsWith("wx-")) {
+                            selectArchetype("closeup");
+                          }
                         }
                       }}
                     >
@@ -783,10 +788,10 @@ export function CoverStudio() {
               </div>
 
               <details className="studio-fold">
-                <summary>看全部 5 种构图</summary>
+                <summary>{platform.id === "wechat" ? "看公众号 3 大实证流派与全部构图" : "看全部 5 种构图"}</summary>
                 <div className="studio-fold-body">
-              <div className="studio-arch-list" role="radiogroup" aria-label="5 大爆款构图原型">
-                {viralArchetypes.map((a) => (
+              <div className="studio-arch-list" role="radiogroup" aria-label={platform.id === "wechat" ? "公众号实证构图流派" : "5 大爆款构图原型"}>
+                {(platform.id === "wechat" ? [...wechatArchetypes, ...viralArchetypes] : viralArchetypes).map((a) => (
                   <button
                     key={a.id}
                     role="radio"
