@@ -213,7 +213,7 @@ export function buildDirectCoverPrompt({
 
   const archetypeBlock = arch
     ? [
-        `【实证爆款构图原型：${arch.name}（${arch.enName}｜85样本占比 ${arch.share}，${arch.outlier}）】`,
+        `【实证爆款构图原型：${arch.name}（${arch.enName}｜217条百万播放样本占比 ${arch.share}，${arch.outlier}）】`,
         `- 景别与主体占比：${arch.shotRule}`,
         `- 色彩与布光硬指标：${arch.colorRule}`,
         `- 构图骨架：${arch.blueprint}`,

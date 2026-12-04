@@ -402,7 +402,7 @@ export function CoverStudio() {
             <section className="studio-card">
               <div className="studio-card-head">
                 <div>
-                  <strong>第一步：选 5 大实证爆款构图原型（85 条高播样本拆解）</strong>
+                  <strong>第一步：选 5 大实证爆款构图原型（217 条百万播放样本拆解）</strong>
                   <p className="studio-note">先定高点击构图骨架（景别占比、背景亮度、字数与安全区），再配画风皮肤。当前已选：{activeArchetype.name}（{activeArchetype.outlier}）。</p>
                 </div>
               </div>
