@@ -692,9 +692,9 @@ export function ViralCoverHome() {
               return (
                 <article key={c.id} className="vh-case">
                   <div className="vh-case-media">
-                    <ArchetypeDiagram archetype={c.archetype} headline={c.diagramHeadline} />
+                    <img src={c.coverSrc} alt={c.title} loading="lazy" decoding="async" className="vh-case-real-img" />
                     <span className="vh-chip-dark">
-                      {c.platform} · {c.viewsLabel}
+                      {c.platform} · {c.category} · {c.viewsLabel}
                     </span>
                     <span className="vh-chip-red">{c.outlierLabel}</span>
                   </div>
