@@ -536,7 +536,7 @@ export function CoverStudio() {
 
           <div
             className="studio-canvas-wrap"
-            style={{ aspectRatio: `${spec.width} / ${spec.height}`, maxWidth: spec.orientation === "portrait" ? 440 : undefined }}
+            style={{ aspectRatio: `${spec.width} / ${spec.height}`, maxWidth: spec.orientation === "portrait" ? 320 : 640 }}
           >
             <canvas ref={canvasRef} className="studio-canvas" aria-label="封面实时预览画布" />
             {fontsLoading && <span className="studio-font-pill">精排字体加载中…</span>}
