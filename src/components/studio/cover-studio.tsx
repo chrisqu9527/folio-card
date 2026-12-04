@@ -26,7 +26,7 @@ import { archetypeById, viralArchetypes, wechatArchetypes, type ArchetypeId } fr
 import { auditCover, type CoverAudit } from "@/lib/studio/audit";
 import { buildBasePrompt, buildDirectCoverPrompt, styleOptions } from "@/lib/studio/prompt";
 import { buildLibraryPrompt } from "@/lib/studio/library";
-import { buildCoverTextAsk, domainById, domains, guessDomain, suggestPlans, type DomainId } from "@/lib/studio/suggest";
+import { buildCoverTextAsk, domainById, domains, guessDomain, suggestCoverTexts, suggestPlans, type DomainId } from "@/lib/studio/suggest";
 import { dominantColor, imageTone, renderCover, type BaseTransform } from "@/lib/studio/render";
 import { download, ensureFonts, exportBatch, exportCover, exportPlatformBundle, layoutWithCanvas } from "@/lib/studio/export";
 import { LibraryPicker, entryByNo, libraryImages, picksFor } from "@/components/studio/library-picker";
@@ -598,21 +598,32 @@ export function CoverStudio() {
         <aside className="studio-wizard-col" aria-label="封面制作步骤">
           {step === 1 && (
             <div className="studio-step-card">
-              <h2>第 1 步 · 视频叫什么，发到哪？</h2>
-              <p className="studio-note">填好这几项，下一步直接给你 2–3 套封面方案和封面字。</p>
+              <h2>{platform.id === "wechat" ? "第 1 步 · 文章叫什么，发到哪？" : "第 1 步 · 视频叫什么，发到哪？"}</h2>
+              <p className="studio-note">填好这几项，左侧画布会实时预览，下一步直接给你 3 套专属封面方案。</p>
 
               <label className="studio-field">
                 <span className="studio-field-head">
-                  <span>视频标题</span>
+                  <span>{platform.id === "wechat" ? "文章标题" : "视频标题"}</span>
                   <em>必填</em>
                 </span>
                 <input
                   value={s.videoTitle}
                   maxLength={60}
-                  placeholder="例如：普通人用 AI 的 24 个月窗口期，错过就晚了"
-                  onChange={(e) => s.setVideoTitle(e.target.value)}
+                  placeholder={platform.id === "wechat" ? "例如：抖音开放官方 CLI 了，普通人不用写代码也能一键管号" : "例如：普通人用 AI 的 24 个月窗口期，错过就晚了"}
+                  onChange={(e) => {
+                    const nextTitle = e.target.value;
+                    s.setVideoTitle(nextTitle);
+                    const trimmed = nextTitle.trim();
+                    if (!trimmed) {
+                      s.setContent({ title: "" });
+                      return;
+                    }
+                    const suggested = suggestCoverTexts(trimmed, s.archetype, s.subject)[0];
+                    const fallback = [...trimmed].slice(0, archetypeById(s.archetype).maxTitleChars).join("");
+                    s.setContent({ title: suggested || fallback });
+                  }}
                 />
-                <small>填你平时发视频用的完整标题就行，封面上的字下一步帮你提炼。</small>
+                <small>填你的完整标题，左侧画布会自动提炼并实时预览，第 2 步可随时切换或手改。</small>
               </label>
 
               <div className="studio-field">
@@ -629,9 +640,18 @@ export function CoverStudio() {
                           const firstNo = p.recommended.libraryNos.find((no) => !!entryByNo(no)) ?? null;
                           if (firstNo) s.setLibraryNo(firstNo);
                           if (p.id === "wechat" && !s.archetype.startsWith("wx-")) {
-                            selectArchetype(s.onCamera === true ? "wx-interact" : "wx-editorial");
+                            const nextArch = s.onCamera === true ? "wx-interact" : "wx-editorial";
+                            selectArchetype(nextArch);
+                            if (s.videoTitle.trim()) {
+                              const nextText = suggestCoverTexts(s.videoTitle.trim(), nextArch, s.subject)[0];
+                              if (nextText) s.setContent({ title: nextText });
+                            }
                           } else if (p.id !== "wechat" && s.archetype.startsWith("wx-")) {
                             selectArchetype("closeup");
+                            if (s.videoTitle.trim()) {
+                              const nextText = suggestCoverTexts(s.videoTitle.trim(), "closeup", s.subject)[0];
+                              if (nextText) s.setContent({ title: nextText });
+                            }
                           }
                         }
                       }}
