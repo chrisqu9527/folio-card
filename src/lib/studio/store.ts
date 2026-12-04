@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { defaultContent, defaultPreset } from "./defaults.ts";
 import { archetypeById, type ArchetypeId } from "./archetypes.ts";
+import type { DomainId } from "./suggest.ts";
 import type { CoverContent, Preset, SceneId, TemplateId } from "./model.ts";
 
 /** Studio choices, kept in the browser. The uploaded base image is not persisted. */
@@ -12,6 +13,12 @@ interface StudioState {
   preset: Preset;
   style: string;
   subject: string;
+  /** 视频完整标题（小白最先填的东西；封面字从它提炼，不直接上封面）。 */
+  videoTitle: string;
+  /** 用户选的领域；null 表示没选，界面按标题自动猜。 */
+  domain: DomainId | null;
+  /** 会不会露脸：true 露脸、false 不露脸、null 没回答。 */
+  onCamera: boolean | null;
   /** Base-image style comes from the FOLIO library or from the generic presets. */
   styleSource: "library" | "generic";
   libraryNo: string | null;
@@ -37,6 +44,9 @@ interface StudioState {
   replacePreset: (p: Preset) => void;
   setStyle: (s: string) => void;
   setSubject: (s: string) => void;
+  setVideoTitle: (t: string) => void;
+  setDomain: (d: DomainId | null) => void;
+  setOnCamera: (v: boolean | null) => void;
   setStyleSource: (s: "library" | "generic") => void;
   setLibraryNo: (no: string | null) => void;
   setPromptMode: (m: "distill" | "original") => void;
@@ -65,6 +75,9 @@ export const useStudio = create<StudioState>()(
       preset: presetForArchetype(DEFAULT_ARCHETYPE, defaultPreset),
       style: "minimal",
       subject: "",
+      videoTitle: "",
+      domain: null,
+      onCamera: null,
       styleSource: "library",
       libraryNo: null,
       promptMode: "distill",
@@ -81,6 +94,9 @@ export const useStudio = create<StudioState>()(
       replacePreset: (preset) => set({ preset: { ...defaultPreset, ...preset } }),
       setStyle: (style) => set({ style }),
       setSubject: (subject) => set({ subject }),
+      setVideoTitle: (videoTitle) => set({ videoTitle }),
+      setDomain: (domain) => set({ domain }),
+      setOnCamera: (onCamera) => set({ onCamera }),
       setStyleSource: (styleSource) => set({ styleSource }),
       setLibraryNo: (libraryNo) => set({ libraryNo }),
       setPromptMode: (promptMode) => set({ promptMode }),

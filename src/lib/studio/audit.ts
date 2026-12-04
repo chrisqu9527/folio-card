@@ -70,7 +70,7 @@ export function auditCover(
         ? { id: "chars", label: "标题字数", status: "pass", detail: `${charCount} 字，符合「${arch.name}」≤${maxAllowed} 字红线` }
         : charCount <= maxAllowed + 4
           ? { id: "chars", label: "标题字数", status: "warn", detail: `${charCount} 字偏长，建议压到 ${maxAllowed} 字内，200px 小图更抓眼` }
-          : { id: "chars", label: "标题字数", status: "fail", detail: `${charCount} 字严重超标（红线 ≤${maxAllowed} 字），手机双列会糊成一团、点击率容易腰斩` };
+          : { id: "chars", label: "标题字数", status: "fail", detail: `${charCount} 字严重超标（红线 ≤${maxAllowed} 字），缩到手机小图会挤成一团，很难一眼看清` };
 
   // 2. 安全区避让检查
   let safeItem: AuditItem = { id: "safe", label: "安全区避让", status: "pass", detail: "标题未触碰平台角标或裁切边界" };

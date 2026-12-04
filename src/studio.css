@@ -2330,3 +2330,149 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ── v2.3 数据来源说明 + 「为什么用 FOLIO」三卖点 ───────── */
+.vh-truth-source {
+  margin: -12px 0 0;
+  font-size: 12px;
+  line-height: 1.7;
+  color: rgba(244, 245, 247, 0.5);
+}
+.vh-why {
+  display: grid;
+  gap: 24px;
+  margin-top: 28px;
+  padding: 36px;
+  border-radius: 24px;
+  border: 1px solid rgba(204, 255, 0, 0.18);
+  background:
+    radial-gradient(560px 240px at 92% 0%, rgba(204, 255, 0, 0.08), transparent 70%),
+    linear-gradient(180deg, rgba(20, 22, 26, 0.94), rgba(13, 15, 19, 0.98));
+}
+.vh-why-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.vh-why-card {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  padding: 22px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.03);
+}
+.vh .vh-why-card svg {
+  width: 26px;
+  height: 26px;
+  color: #ccff00;
+}
+.vh-why-card h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+  color: #ffffff;
+}
+.vh-why-card p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.7;
+  color: rgba(244, 245, 247, 0.76);
+}
+.vh-why-card small {
+  padding-top: 10px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.1);
+  font-size: 12px;
+  line-height: 1.6;
+  color: rgba(244, 245, 247, 0.5);
+}
+@media (max-width: 900px) {
+  .vh-why {
+    padding: 22px 16px;
+  }
+  .vh-why-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ── v2.4 小白流程：领域、露脸、封面方案卡、封面字 ───────── */
+.studio-field-head em.is-ok {
+  color: rgba(244, 245, 247, 0.55);
+}
+.studio-domain-chips button small {
+  margin-left: 4px;
+  padding: 0 4px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  color: inherit;
+  opacity: 0.7;
+  border: 1px solid currentColor;
+}
+.studio-plan-list {
+  display: grid;
+  gap: 10px;
+}
+.studio-plan {
+  display: grid;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #131519;
+}
+.studio-plan.is-on {
+  border-color: #ccff00;
+  box-shadow: inset 0 0 0 1px #ccff00;
+  background: rgba(204, 255, 0, 0.06);
+}
+.studio-plan-head {
+  display: grid;
+  grid-template-columns: 118px 1fr;
+  gap: 12px;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #f4f5f7;
+  text-align: left;
+  cursor: pointer;
+}
+.studio-plan-head .studio-arch-meta small {
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+.studio-plan-texts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.studio-plan-texts button {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.04);
+  color: #f4f5f7;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.studio-plan-texts button:hover {
+  border-color: rgba(204, 255, 0, 0.6);
+}
+.studio-plan-texts button.is-on {
+  background: #ccff00;
+  border-color: #ccff00;
+  color: #0b0c0e;
+}
+.studio-plan-empty {
+  font-size: 12px;
+  color: rgba(244, 245, 247, 0.5);
+}
+.studio-ask {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px dashed rgba(255, 255, 255, 0.14);
+}

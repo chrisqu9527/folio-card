@@ -19,13 +19,14 @@ import {
 } from "lucide-react";
 import { brand } from "@/lib/brand";
 import { useStudio, presetFromJson, presetToJson } from "@/lib/studio/store";
-import { templateList, palettes } from "@/lib/studio/defaults";
+import { defaultContent, templateList, palettes } from "@/lib/studio/defaults";
 import { fontList } from "@/lib/studio/fonts";
 import { platformList, platformOf, scenes } from "@/lib/studio/sizes";
 import { archetypeById, viralArchetypes, type ArchetypeId } from "@/lib/studio/archetypes";
 import { auditCover, type CoverAudit } from "@/lib/studio/audit";
 import { buildBasePrompt, buildDirectCoverPrompt, styleOptions } from "@/lib/studio/prompt";
 import { buildLibraryPrompt } from "@/lib/studio/library";
+import { buildCoverTextAsk, domainById, domains, guessDomain, suggestPlans, type DomainId } from "@/lib/studio/suggest";
 import { dominantColor, imageTone, renderCover, type BaseTransform } from "@/lib/studio/render";
 import { download, ensureFonts, exportBatch, exportCover, exportPlatformBundle, layoutWithCanvas } from "@/lib/studio/export";
 import { LibraryPicker, entryByNo, libraryImages, picksFor } from "@/components/studio/library-picker";
@@ -41,8 +42,8 @@ interface LoadedImage {
 }
 
 const WIZARD_STEPS = [
-  { id: 1, label: "1 · 写主题" },
-  { id: 2, label: "2 · 选原型" },
+  { id: 1, label: "1 · 填标题" },
+  { id: 2, label: "2 · 选方案" },
   { id: 3, label: "3 · 画底图" },
   { id: 4, label: "4 · 调图导出" },
 ] as const;
@@ -196,17 +197,33 @@ export function CoverStudio() {
   const entry = useMemo(() => entryByNo(s.libraryNo) ?? curatedPicks[0], [s.libraryNo, curatedPicks]);
   const genericStyle = useMemo(() => styleOptions.find((o) => o.id === s.style) ?? styleOptions[0], [s.style]);
 
+  // 小白流程：标题 → 平台 → 领域（没选就按标题猜）→ 露脸 → 推荐 2–3 套方案
+  const guessedDomain = useMemo(() => guessDomain(`${s.videoTitle} ${s.subject}`), [s.videoTitle, s.subject]);
+  const domainId: DomainId = s.domain ?? guessedDomain ?? "general";
+  const domainMeta = domainById(domainId);
+  const plans = useMemo(
+    () => suggestPlans({ title: s.videoTitle, subject: s.subject, domain: domainId, scene: spec.id, onCamera: s.onCamera }),
+    [s.videoTitle, s.subject, domainId, spec.id, s.onCamera],
+  );
+  const coverTextAsk = useMemo(
+    () => buildCoverTextAsk(s.videoTitle, s.archetype, platform.name, domainMeta.label),
+    [s.videoTitle, s.archetype, platform.name, domainMeta.label],
+  );
+  const askCopy = useCopy();
+  /** 出图用的画面描述：写了“一句话”就用它，没写就用视频标题。 */
+  const effectiveSubject = s.subject.trim() || s.videoTitle.trim();
+
   const basePrompt = useMemo(
     () =>
       buildBasePrompt({
         scene: spec.id,
         template: "fullbleed",
         style: s.style,
-        subject: s.subject,
+        subject: effectiveSubject,
         hasCharRef: s.hasCharRef,
         characterNote: s.characterNote,
       }),
-    [spec.id, s.style, s.subject, s.hasCharRef, s.characterNote],
+    [spec.id, s.style, effectiveSubject, s.hasCharRef, s.characterNote],
   );
   const libPrompt = useMemo(
     () =>
@@ -216,12 +233,12 @@ export function CoverStudio() {
             mode: "distill",
             scene: spec.id,
             template: "fullbleed",
-            subject: s.subject,
+            subject: effectiveSubject,
             hasCharRef: s.hasCharRef,
             characterNote: s.characterNote,
           })
         : null,
-    [entry, spec.id, s.subject, s.hasCharRef, s.characterNote],
+    [entry, spec.id, effectiveSubject, s.hasCharRef, s.characterNote],
   );
   const useLibrary = s.styleSource === "library" && !!libPrompt;
   const directPrompt = useMemo(
@@ -231,12 +248,12 @@ export function CoverStudio() {
         archetype: s.archetype,
         stylePhrase: useLibrary && entry ? `${entry.style}，${entry.excerpt}` : genericStyle.phrase,
         styleCredit: useLibrary && entry ? `FOLIO #${entry.no}` : undefined,
-        subject: s.subject,
+        subject: effectiveSubject,
         title: s.content.title,
         hasCharRef: s.hasCharRef,
         characterNote: s.characterNote,
       }),
-    [spec.id, s.archetype, useLibrary, entry, genericStyle, s.subject, s.content.title, s.hasCharRef, s.characterNote],
+    [spec.id, s.archetype, useLibrary, entry, genericStyle, effectiveSubject, s.content.title, s.hasCharRef, s.characterNote],
   );
   const activePrompt = s.promptTarget === "direct" ? directPrompt : useLibrary ? libPrompt!.prompt : basePrompt.prompt;
   const batchTitles = batch.split(/\r?\n/).map((t) => t.trim()).filter(Boolean);
@@ -247,7 +264,36 @@ export function CoverStudio() {
     s.setArchetype(id);
     s.setTemplate(arch.studioPreset.template);
     s.setPreset({ ...arch.studioPreset.palette, titleFont: arch.studioPreset.titleFont });
+    if (id === "closeup" && s.onCamera === true) s.setHasCharRef(true);
   }
+
+  /** 点方案卡上的封面字：同时切到这套构图并把字放上画布。 */
+  function pickPlanText(id: ArchetypeId, text: string) {
+    if (s.archetype !== id) selectArchetype(id);
+    s.setContent({ title: text });
+  }
+
+  // 进第 2 步时：当前构图不在推荐方案里就选方案 1；封面字还是示例文案就换成提炼出的第一条。
+  // 标题、领域、露脸变了才重新自动选；用户在第 2 步手动换方案后不被覆盖。
+  const autoPickKey = useRef("");
+  const autoTexts = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (step !== 2 || !s.videoTitle.trim() || !plans.length) return;
+    const key = `${s.videoTitle}|${domainId}|${s.onCamera}|${spec.id}`;
+    const fresh = autoPickKey.current !== key;
+    autoPickKey.current = key;
+    const current = plans.find((p) => p.archetype === s.archetype);
+    const target = fresh ? plans[0] : (current ?? plans[0]);
+    if (target.archetype !== s.archetype) selectArchetype(target.archetype);
+    // 封面字是示例文案，或是上一版推荐里的字（用户没手改）→ 跟着新标题换；用户自己写的不动
+    const allTexts = plans.flatMap((p) => p.coverTexts);
+    const untouched = s.content.title === defaultContent.title || autoTexts.current.has(s.content.title) || allTexts.includes(s.content.title);
+    autoTexts.current = new Set(allTexts);
+    if ((fresh || s.content.title === defaultContent.title) && untouched && target.coverTexts[0] && s.content.title !== target.coverTexts[0])
+      s.setContent({ title: target.coverTexts[0] });
+    // 只在进入第 2 步或方案变化时跑
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, plans]);
 
   function saveLocalApi(next: { apiBase?: string; apiKey?: string; apiModel?: string }) {
     const merged = { apiBase, apiKey, apiModel, ...next };
@@ -552,49 +598,89 @@ export function CoverStudio() {
         <aside className="studio-wizard-col" aria-label="封面制作步骤">
           {step === 1 && (
             <div className="studio-step-card">
-              <h2>第 1 步 · 发到哪，视频讲什么？</h2>
-              <p className="studio-note">先选发布平台，用大白话写清主题和一句短标题（越短在手机小图里越炸）。</p>
-
-              <div className="studio-platforms" role="group" aria-label="选择发布平台">
-                {platformList.map((p) => (
-                  <button
-                    key={p.id}
-                    aria-pressed={platform.id === p.id}
-                    className={platform.id === p.id ? "is-on" : ""}
-                    onClick={() => {
-                      if (platform.id !== p.id) {
-                        s.setScene(p.scenes[0]);
-                        const firstNo = p.recommended.libraryNos.find((no) => !!entryByNo(no)) ?? null;
-                        if (firstNo) s.setLibraryNo(firstNo);
-                      }
-                    }}
-                  >
-                    <strong>{p.short}</strong>
-                    <small>{p.scenes.map((id) => scenes[id].sizeLabel).join(" / ")}</small>
-                  </button>
-                ))}
-              </div>
-
-              <label className="studio-field">
-                一句话说视频/文章讲什么
-                <textarea
-                  rows={3}
-                  value={s.subject}
-                  placeholder="例如：范仲淹被贬后站在风雨洞庭湖畔写下《岳阳楼记》"
-                  maxLength={240}
-                  onChange={(e) => s.setSubject(e.target.value)}
-                />
-              </label>
+              <h2>第 1 步 · 视频叫什么，发到哪？</h2>
+              <p className="studio-note">填好这几项，下一步直接给你 2–3 套封面方案和封面字。</p>
 
               <label className="studio-field">
                 <span className="studio-field-head">
-                  <span>封面大字（留空则做 0 字纯画面）</span>
-                  <em className={titleCharLen > maxTitleChars ? "is-over" : ""}>
-                    {titleCharLen} / 建议 ≤{maxTitleChars} 字
-                  </em>
+                  <span>视频标题</span>
+                  <em>必填</em>
                 </span>
-                <textarea rows={2} value={s.content.title} maxLength={40} placeholder="例如：跌落谷底" onChange={(e) => s.setContent({ title: e.target.value })} />
-                <small>手动换行直接按回车；别直接抄长标题，用悬念或反差短句。</small>
+                <input
+                  value={s.videoTitle}
+                  maxLength={60}
+                  placeholder="例如：普通人用 AI 的 24 个月窗口期，错过就晚了"
+                  onChange={(e) => s.setVideoTitle(e.target.value)}
+                />
+                <small>填你平时发视频用的完整标题就行，封面上的字下一步帮你提炼。</small>
+              </label>
+
+              <div className="studio-field">
+                <span>发到哪</span>
+                <div className="studio-platforms" role="group" aria-label="选择发布平台">
+                  {platformList.map((p) => (
+                    <button
+                      key={p.id}
+                      aria-pressed={platform.id === p.id}
+                      className={platform.id === p.id ? "is-on" : ""}
+                      onClick={() => {
+                        if (platform.id !== p.id) {
+                          s.setScene(p.scenes[0]);
+                          const firstNo = p.recommended.libraryNos.find((no) => !!entryByNo(no)) ?? null;
+                          if (firstNo) s.setLibraryNo(firstNo);
+                        }
+                      }}
+                    >
+                      <strong>{p.short}</strong>
+                      <small>{p.scenes.map((id) => scenes[id].sizeLabel).join(" / ")}</small>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="studio-field">
+                <span className="studio-field-head">
+                  <span>什么领域</span>
+                  {!s.domain && guessedDomain && <em className="is-ok">按标题猜的，不对就改</em>}
+                </span>
+                <div className="studio-chips studio-domain-chips" role="radiogroup" aria-label="选择领域">
+                  {domains.map((d) => (
+                    <button key={d.id} role="radio" aria-checked={domainId === d.id} className={domainId === d.id ? "is-on" : ""} onClick={() => s.setDomain(d.id)}>
+                      {d.label}
+                      {!d.hasData && <small>通用</small>}
+                    </button>
+                  ))}
+                </div>
+                {!domainMeta.hasData && <small>这个领域我们的样本还不多，下一步给的是通用推荐。</small>}
+              </div>
+
+              <div className="studio-field">
+                <span>你会露脸吗</span>
+                <div className="studio-seg studio-seg-2" role="radiogroup" aria-label="是否露脸">
+                  <button role="radio" aria-checked={s.onCamera === true} className={s.onCamera === true ? "is-on" : ""} onClick={() => {
+                      s.setOnCamera(true);
+                      if (s.archetype === "closeup") s.setHasCharRef(true);
+                    }}>
+                    <strong>会露脸</strong>
+                    <small>用自己的照片做封面</small>
+                  </button>
+                  <button role="radio" aria-checked={s.onCamera === false} className={s.onCamera === false ? "is-on" : ""} onClick={() => s.setOnCamera(false)}>
+                    <strong>不露脸</strong>
+                    <small>用画面、插画或图表</small>
+                  </button>
+                </div>
+                {s.onCamera === true && <small>第 3 步出图时，把你的一张清楚的正脸照和提示词一起发给 AI，人物就是你。</small>}
+              </div>
+
+              <label className="studio-field">
+                一句话说画面（选填）
+                <textarea
+                  rows={2}
+                  value={s.subject}
+                  placeholder="不填就按标题出图。例如：范仲淹站在风雨中的岳阳楼上远望洞庭湖"
+                  maxLength={240}
+                  onChange={(e) => s.setSubject(e.target.value)}
+                />
               </label>
 
               <details className="studio-fold">
@@ -621,9 +707,84 @@ export function CoverStudio() {
 
           {step === 2 && (
             <div className="studio-step-card">
-              <h2>第 2 步 · 选一个实证爆款构图原型</h2>
-              <p className="studio-note">点击任意原型，左侧画布会立刻同步切换成对应的爆款排版与高对比配色。</p>
+              <h2>第 2 步 · 选一套封面方案</h2>
+              {!s.videoTitle.trim() ? (
+                <div className="studio-empty-prompt">
+                  <p className="studio-note">
+                    <strong>还没有填视频标题。</strong>填了标题，才能帮你提炼封面字、推荐方案。
+                  </p>
+                  <button className="studio-btn studio-primary" onClick={() => setStep(1)}>
+                    <ArrowLeft />
+                    去第 1 步填标题
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <p className="studio-note">
+                    按「{domainMeta.label}」{s.onCamera === true ? "、会露脸" : s.onCamera === false ? "、不露脸" : ""}推荐。点封面字直接放上画布，左边马上能看到效果。
+                  </p>
+                  <div className="studio-plan-list">
+                    {plans.map((p, i) => (
+                      <article key={p.archetype} className={`studio-plan${s.archetype === p.archetype ? " is-on" : ""}`}>
+                        <button className="studio-plan-head" onClick={() => selectArchetype(p.archetype)} aria-pressed={s.archetype === p.archetype}>
+                          <div className="studio-arch-mini">
+                            <ArchetypeDiagram archetype={p.archetype} showSafe={false} />
+                          </div>
+                          <div className="studio-arch-meta">
+                            <div className="studio-arch-row">
+                              <strong>
+                                方案 {i + 1} · {p.name}
+                              </strong>
+                              {p.generic && <em>通用</em>}
+                            </div>
+                            <small>{p.reason}</small>
+                          </div>
+                        </button>
+                        <div className="studio-plan-texts" role="group" aria-label={`方案 ${i + 1} 的封面字`}>
+                          {p.coverTexts.length ? (
+                            p.coverTexts.map((t) => (
+                              <button
+                                key={t}
+                                className={s.archetype === p.archetype && s.content.title === t ? "is-on" : ""}
+                                onClick={() => pickPlanText(p.archetype, t)}
+                              >
+                                {t}
+                              </button>
+                            ))
+                          ) : (
+                            <span className="studio-plan-empty">标题里没提炼出合适的短句，可以用下面的「让 AI 帮你想」</span>
+                          )}
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                </>
+              )}
 
+              <label className="studio-field">
+                <span className="studio-field-head">
+                  <span>封面大字（可改；留空就是 0 字纯画面）</span>
+                  <em className={titleCharLen > maxTitleChars ? "is-over" : ""}>
+                    {titleCharLen} / 建议 ≤{maxTitleChars} 字
+                  </em>
+                </span>
+                <textarea rows={2} value={s.content.title} maxLength={40} placeholder="点上面的封面字，或自己写" onChange={(e) => s.setContent({ title: e.target.value })} />
+                <small>手动换行直接按回车。别把整句标题搬上来，和标题互补、留悬念最好。</small>
+              </label>
+
+              <div className="studio-ask">
+                <p className="studio-note">
+                  <strong>想要更多封面字？</strong>复制下面这段话发给豆包、DeepSeek 或 Kimi，让它帮你想 10 条（免费）。
+                </p>
+                <button className="studio-btn" disabled={!s.videoTitle.trim()} onClick={() => void askCopy.copy(coverTextAsk)}>
+                  {askCopy.copied ? <Check /> : <Copy />}
+                  {askCopy.copied ? "已复制，去发给 AI" : "复制「帮我想封面字」"}
+                </button>
+              </div>
+
+              <details className="studio-fold">
+                <summary>看全部 5 种构图</summary>
+                <div className="studio-fold-body">
               <div className="studio-arch-list" role="radiogroup" aria-label="5 大爆款构图原型">
                 {viralArchetypes.map((a) => (
                   <button
@@ -647,6 +808,8 @@ export function CoverStudio() {
                   </button>
                 ))}
               </div>
+                </div>
+              </details>
 
               <div className="studio-arch-tips">
                 <p>
@@ -741,7 +904,7 @@ export function CoverStudio() {
 
               <label className="studio-toggle">
                 <input type="checkbox" checked={s.hasCharRef} onChange={(e) => s.setHasCharRef(e.target.checked)} />
-                我有角色参考图（发给 AI 时一并上传）
+                {s.onCamera === true ? "我会上传自己的照片当人物参考（发给 AI 时一并上传）" : "我有角色参考图（发给 AI 时一并上传）"}
               </label>
               {s.hasCharRef && (
                 <input
@@ -753,14 +916,14 @@ export function CoverStudio() {
                 />
               )}
 
-              {!s.subject.trim() ? (
+              {!effectiveSubject ? (
                 <div className="studio-empty-prompt">
                   <p className="studio-note">
-                    <strong>还没有写主题。</strong>请先回第 1 步用一句话写清楚视频讲什么，再生成专属生图提示词。
+                    <strong>还没有填视频标题。</strong>请先回第 1 步填标题，再生成出图提示词。
                   </p>
                   <button className="studio-btn studio-primary" onClick={() => setStep(1)}>
                     <ArrowLeft />
-                    去第 1 步写主题
+                    去第 1 步填标题
                   </button>
                 </div>
               ) : (
