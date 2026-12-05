@@ -354,7 +354,7 @@ export const ytArchetypes: ViralArchetype[] = [
     share: "商业调查王牌",
     outlier: "Johnny Harris 级",
     bestFor: "商业调查、财经内幕、地缘政治、历史揭秘、硬核科普",
-    maxTitleChars: 6,
+    maxTitleChars: 8,
     shotRule: "真实地图、暴跌红线、机密档案或关键实景细节上，用极具冲击力的正红粗箭头或手绘红圈精准指向唯一视觉谜团",
     textRule: "0–5 字极简证据词或单个震撼数字，让红箭头和真实证据自己说话",
     gapRule: "用“摆在眼前的视觉证据”和标题制造黄金信息差，高 RPM 财经调查频道最稳打法",

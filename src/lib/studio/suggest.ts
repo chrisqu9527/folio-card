@@ -198,6 +198,7 @@ function softSegments(clause: string): string[] {
     .map((x) => x.trim())
     .filter((x) => charLen(x) >= 3)
     .filter((x) => !/[你我他她它们很太最更都也又才]$/.test(x))
+    .filter((x) => !/^(为什么|为何|怎么|如何|到底)[\u4e00-\u9fff]{1,4}$/.test(x))
     .filter((x) => /\d/.test(x) || HOOK_WORDS.some((w) => x.includes(w)) || kws.some((k) => x.includes(k)));
 }
 
@@ -313,16 +314,14 @@ export function suggestCoverTexts(title: string, archetype: ArchetypeId, subject
   }
   if (archetype === "wx-editorial") {
     const trimmed = clean.replace(/[！!？?]+$/, "");
-    const out: string[] = [];
-    if (charLen(trimmed) <= 20) out.push(trimmed);
-    else out.push([...trimmed].slice(0, 18).join(""));
     const parts = clauses(trimmed);
-    if (parts.length >= 2) {
-      const compact = `${parts[0]}，${parts[1]}`;
-      if (!out.includes(compact) && charLen(compact) <= 20) out.push(compact);
-    }
-    const shortPick = parts.find((c) => charLen(c) >= 6 && charLen(c) <= 14);
-    if (shortPick && !out.includes(shortPick)) out.push(shortPick);
+    const out: string[] = [];
+    // 绝不硬截出半截残句！优先取第一个完整分句（如「普通人的AI红宝书」），只有整句够短时才保留整句
+    if (parts[0] && charLen(parts[0]) >= 4 && charLen(parts[0]) <= 14) out.push(parts[0]);
+    if (charLen(trimmed) <= 16 && !out.includes(trimmed)) out.push(trimmed);
+    const shortPick = parts.find((c) => charLen(c) >= 4 && charLen(c) <= 14 && !out.includes(c));
+    if (shortPick) out.push(shortPick);
+    if (out.length === 0 && parts[0]) out.push(parts[0]);
     return out.slice(0, 3);
   }
   if (archetype === "wx-interact") {
@@ -382,6 +381,12 @@ export function suggestCoverTexts(title: string, archetype: ArchetypeId, subject
     if (out.some((o) => norm(o).includes(bare) || bare.includes(norm(o)))) continue;
     out.push(t);
     if (out.length === 3) break;
+  }
+  // 兜底保护：若按严苛字数未提炼出完整短句，优先返回标题里命中的核心实体词组合或最短完整分句，绝不硬截出“为什么全世界”这种残句
+  if (out.length === 0) {
+    const kws = ALL_KEYWORDS().filter((k) => clean.includes(k));
+    if (kws.length) out.push(kws[0]);
+    else if (parts[0] && charLen(parts[0]) <= 12) out.push(parts[0]);
   }
   return out;
 }

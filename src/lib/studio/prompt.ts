@@ -297,11 +297,14 @@ export function buildDirectCoverPrompt({
     : `画风与物理质感：${cleanStyle}，电影级光影层次、真实材质肌理（如 Kodak 胶片颗粒或 ARRI 影棚布光），彻底拒绝廉价 AI 塑料感。`;
 
   const lines = [
-    `核心主题（必须100%围绕此主题具象化最具冲击力的单焦点视觉隐喻、真实物件或人物情绪，绝不画无关的空房间或通用办公桌）：${story}。`,
+    `画面视觉内容（仅供构思画面物体、人物与场景隐喻，严禁把这段描述里的任何文字直接抄写到图片中）：${story}。`,
     arch ? `构图与视觉语法：${arch.modelPrompt}。` : `平台视觉调性：${platform.tone}。`,
     styleLine,
     charLine,
     buildArtDirectorTypography(archetype, titleHint),
+    titleHint
+      ? `【唯一文字白名单铁锁】：整张图片从头到尾只允许出现「${titleHint}」这 ${[...titleHint.replace(/\s+/g, "")].length} 个字，必须逐字精确清晰零错别字；严禁自行添加任何副标题、诗句、解释小字或装饰英文，严禁抄录上方“画面视觉内容”里的其他字，道具（书本/屏幕/纸张）表面也保持纯净无字。`
+      : `【零文字铁锁】：整张图片中严禁出现任何中文、英文、数字、副标题或水印，纯靠画面视觉讲故事。`,
     `画幅比例：只生成一张 ${orientHint}（${sp.width}×${sp.height}）。`,
     `视觉留边：核心主体与文字距离画幅四边保留舒适呼吸边距，绝不贴边裁切，整体构图舒展大气。`,
     ANTI_SLOP_RULE,
