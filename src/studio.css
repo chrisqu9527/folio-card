@@ -1784,6 +1784,27 @@
   max-width: 640px;
   margin-inline: auto;
 }
+/* 未放底图时的醒目「排版示意图」横幅，消除误解 */
+.studio-draft-banner {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  background: rgba(251, 191, 36, 0.11);
+  color: #fde68a;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.studio-draft-banner strong {
+  color: #fef3c7;
+  font-weight: 700;
+}
+.studio-draft-banner span {
+  color: rgba(254, 243, 199, 0.88);
+}
 .studio-size-pills {
   display: inline-flex;
   align-items: center;

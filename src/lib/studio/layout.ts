@@ -141,11 +141,26 @@ function imageRegion(c: Ctx, rect: Rect, radius?: number) {
 }
 
 function ghost(c: Ctx, rect: Rect, color: string, alpha: number) {
-  // 跳过书名号、引号等标点，优先取第一个中文汉字或字母数字作为水印占位字。
-  const ch = [...c.input.content.title.trim()].find((x) => /[\u4e00-\u9fffA-Za-z0-9]/.test(x)) ?? "文";
-  const size = Math.min(rect.w, rect.h) * 0.72;
-  const { family, weight } = titleFont(c);
-  c.ops.push({ kind: "text", role: "ghost", lines: [ch], x: rect.x + rect.w / 2, y: rect.y + (rect.h - size * 1.1) / 2, lineHeight: size * 1.1, size, family, weight, color, alpha, align: "center" });
+  // 无底图时明确标注为底图示意区，避免巨大首字母水印让用户误以为是最终封面成品。
+  const size = Math.max(c.u * 2.8, Math.min(rect.w * 0.075, rect.h * 0.11));
+  const lineH = size * 1.45;
+  const lines = ["底图示意区", "第 3 步放入照片或 AI 底图"];
+  const totalH = lines.length * lineH;
+  const { family, weight } = bodyFont(c, true);
+  c.ops.push({
+    kind: "text",
+    role: "ghost",
+    lines,
+    x: rect.x + rect.w / 2,
+    y: rect.y + (rect.h - totalH) / 2,
+    lineHeight: lineH,
+    size,
+    family,
+    weight,
+    color,
+    alpha: Math.min(0.72, alpha + 0.38),
+    align: "center",
+  });
 }
 
 function aiLabel(c: Ctx) {

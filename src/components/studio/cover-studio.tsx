@@ -589,7 +589,7 @@ export function CoverStudio() {
                 <input type="checkbox" checked={showSafe} onChange={(e) => setShowSafe(e.target.checked)} />
                 安全区
               </label>
-              <button className="studio-btn studio-primary" disabled={!!busy} onClick={() => void run("export", () => exportCover(input, assets))}>
+              <button className={`studio-btn${base ? " studio-primary" : ""}`} disabled={!!busy} onClick={() => void run("export", () => exportCover(input, assets))}>
                 <Download />
                 {busy === "export" ? "导出中…" : "下载 PNG"}
               </button>
@@ -606,6 +606,13 @@ export function CoverStudio() {
               )}
             </div>
           </div>
+
+          {!base && (
+            <div className="studio-draft-banner" role="status">
+              <strong>排版示意图（非最终成品）</strong>
+              <span>这里只用来确认字的位置和大小；第 3 步放入照片或 AI 底图后，才会合成最终封面。</span>
+            </div>
+          )}
 
           <div
             className="studio-canvas-wrap"
@@ -692,7 +699,11 @@ export function CoverStudio() {
                       return;
                     }
                     const suggested = suggestCoverTexts(trimmed, s.archetype, s.subject)[0];
-                    const fallback = [...trimmed].slice(0, archetypeById(s.archetype).maxTitleChars).join("");
+                    const maxChars = archetypeById(s.archetype).maxTitleChars;
+                    // 英文或含空格标题按完整单词截取，避免把单词劈成 "The 25-W" 这种半截词。
+                    const fallback = /\s/.test(trimmed)
+                      ? trimmed.split(/\s+/).slice(0, 3).join(" ")
+                      : [...trimmed].slice(0, maxChars).join("");
                     s.setContent({ title: suggested || fallback });
                   }}
                 />
