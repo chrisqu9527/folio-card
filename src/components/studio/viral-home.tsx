@@ -260,10 +260,10 @@ const HERO_QUICK_TITLES = [
 export function ViralCoverHome() {
   const [platformFilter, setPlatformFilter] = useState<"video" | "YouTube" | "B站" | "公众号" | "小红书">("video");
   const [filter, setFilter] = useState<"all" | ArchetypeId>("all");
-  // 首屏魔力输入框与 Before/After 滑动对比状态
+  // 首屏魔力输入框与 Before/After 滑动对比状态（默认停在 36%，一眼先露出震撼的 2K 沙漏大片勾手拖动）
   const [heroScene, setHeroScene] = useState<SceneId>("wechat");
   const [heroTitle, setHeroTitle] = useState("");
-  const [comparePct, setComparePct] = useState(42);
+  const [comparePct, setComparePct] = useState(36);
   const s = useStudio();
 
   /** 首页魔力输入框一键起飞：直接写入平台、标题与首推流派，空降 /studio?step=2 挑流派出图。 */
@@ -440,23 +440,24 @@ export function ViralCoverHome() {
           <div className="vh-compare-stage" aria-label="普通贴字封面与 FOLIO 2K 大片滑动对比">
             <div className="vh-compare-head">
               <strong>
-                <SlidersHorizontal /> 左右拖动滑块，看同一标题的视觉差距
+                <SlidersHorizontal /> 左右拖动滑块，看同一标题的降维打击
               </strong>
-              <span>公众号 2.35:1 实测真图</span>
+              <span>主题：普通人用 AI 的最后 24 个月</span>
             </div>
             <div className="vh-ba-box">
-              {/* After 层（底层全幅：FOLIO 30 秒直出 2K 杂志大片） */}
-              <img src="/showcase/before-after-pro.webp" alt="FOLIO 30 秒直出的 2K 杂志级封面成品" className="vh-ba-after" />
-              <span className="vh-ba-badge is-after">FOLIO 30 秒直出 2K · 杂志级大片</span>
+              {/* After 层（底层全幅：FOLIO 30 秒直出 2K IMAX 级 3D 遮字大片） */}
+              <img src="/showcase/before-after-pro.webp" alt="FOLIO 30 秒直出的 2K 沙漏 3D 景深封面成品" className="vh-ba-after" />
+              <span className="vh-ba-badge is-after">FOLIO 30 秒直出 2K · 3D 景深大片</span>
 
-              {/* Before 层（上层按滑块裁剪：典型普通自制廉价拼贴封面） */}
+              {/* Before 层（上层按滑块裁剪：真实普通素材图 + 常见廉价贴字封面） */}
               <div className="vh-ba-before" style={{ clipPath: `inset(0 ${100 - comparePct}% 0 0)` }} aria-hidden="true">
+                <img src="/showcase/before-after-raw.webp" alt="" className="vh-ba-raw-bg" />
                 <div className="vh-ba-amateur">
-                  <span className="vh-ba-amateur-tag">科技干货分享</span>
-                  <strong>《25瓦算力革命：为什么AI越强人类大脑越值钱？》</strong>
-                  <small>点击阅读全文 · 强烈推荐收藏！！</small>
+                  <span className="vh-ba-amateur-tag">干货必看</span>
+                  <strong>普通人用 AI 的最后 24 个月窗口期，错过就晚了！</strong>
+                  <small>点击阅读全文 · 强烈建议收藏</small>
                 </div>
-                <span className="vh-ba-badge is-before">普通拼贴贴字 · 92% 划走</span>
+                <span className="vh-ba-badge is-before">普通素材贴字 · 92% 划走</span>
               </div>
 
               {/* 发光分割线与双向拖动手柄 */}
@@ -465,8 +466,8 @@ export function ViralCoverHome() {
               </div>
               <input
                 type="range"
-                min={8}
-                max={92}
+                min={6}
+                max={94}
                 value={comparePct}
                 aria-label="拖动对比普通封面与 FOLIO 成品封面"
                 className="vh-ba-range"
@@ -474,7 +475,7 @@ export function ViralCoverHome() {
               />
             </div>
             <p className="vh-compare-foot">
-              左侧是常见的“底图+硬贴长标题”；右侧由 FOLIO 艺术总监引擎 30 秒直出（0 错字、光影共生、自带 1:1 安全区）。
+              同一个标题：左边是普通网图 + 居中长句贴字；右边由 FOLIO 艺术总监引擎 30 秒直出（发光沙漏自然遮挡「24个月」3D 景深、0 错字）。
             </p>
           </div>
         </section>
