@@ -185,7 +185,11 @@ async function handleGenerate(body) {
       excludeResIds.add(refResId);
       mode = "i2i";
       extraArgs.push("--ref", `res:${refResId}`);
-      prompt = `参考图 {{res:${refResId}}} 的主体/人物外貌特征：${rawPrompt}`;
+      if (body.edit_mode === "refine") {
+        prompt = `严格保持参考图 {{res:${refResId}}} 的整体画面构图、人物外貌、主体质感与氛围不变，仅按照以下要求精准微调：${rawPrompt}。其余未提及部分完整保留原样，文字清晰锐利无错别字。`;
+      } else {
+        prompt = `参考图 {{res:${refResId}}} 的主体/人物外貌特征：${rawPrompt}`;
+      }
     } finally {
       if (refTmpFile && fs.existsSync(refTmpFile)) fs.unlinkSync(refTmpFile);
     }

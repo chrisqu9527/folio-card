@@ -4477,3 +4477,102 @@
   align-items: center;
   gap: 10px;
 }
+
+
+/* v5.1.0 第 3 步：一句话原图精修卡片 + 0 秒裁切位置微调 */
+.studio-refine-card {
+  border-color: rgba(204, 255, 0, 0.32);
+  background: linear-gradient(180deg, rgba(204, 255, 0, 0.06), rgba(18, 21, 28, 0.92));
+}
+.studio-refine-card .studio-choice-head strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.studio-refine-card .studio-choice-head svg {
+  width: 15px;
+  height: 15px;
+  color: #ccff00;
+}
+.studio-refine-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.studio-refine-presets button {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(244, 245, 247, 0.9);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.studio-refine-presets button:hover:not(:disabled) {
+  border-color: #ccff00;
+  color: #ccff00;
+  background: rgba(204, 255, 0, 0.1);
+}
+.studio-refine-presets button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.studio-refine-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+}
+.studio-refine-row input {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: #0b0d12;
+  color: #fff;
+  font-size: 13px;
+}
+.studio-refine-row input:focus {
+  outline: none;
+  border-color: #ccff00;
+}
+.studio-mini-nudge {
+  display: grid;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.12);
+}
+.studio-mini-nudge-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: rgba(244, 245, 247, 0.62);
+}
+.studio-mini-nudge-head button {
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: transparent;
+  color: #ccff00;
+  font-size: 11px;
+  cursor: pointer;
+}
+.studio-mini-sliders {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.studio-mini-sliders label {
+  display: grid;
+  gap: 4px;
+  font-size: 11.5px;
+  color: rgba(244, 245, 247, 0.78);
+}
+.studio-mini-sliders input[type="range"] {
+  width: 100%;
+  accent-color: #ccff00;
+}

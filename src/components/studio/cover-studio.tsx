@@ -42,6 +42,16 @@ import type { LayoutInput, SceneId, Tone } from "@/lib/studio/model";
 
 const DEFAULT_TRANSFORM: BaseTransform = { scale: 1, offsetX: 0, offsetY: 0 };
 
+/** 第 3 步高频一键原图精修胶囊（保留当前画面主体与构图，精准微调文字或光影）。 */
+const REFINE_PRESETS: { label: string; instruction: string }[] = [
+  { label: "字体加粗放大", instruction: "保持画面主体与构图完全不变，将主标题字体换为更有力量的粗黑体并适当放大字号，提高手机小图辨识度" },
+  { label: "字色加深更醒目", instruction: "保持画面主体与构图完全不变，加深主标题与副标题的文字颜色并增强与背景的明暗对比度，确保一眼看清" },
+  { label: "文字微调避开裁切", instruction: "保持画面主体与构图不变，将文字整体稍微向内居中微调，确保在 2.35:1 横幅和 1:1 方图裁切时文字都完整居中绝不擦边" },
+  { label: "换优雅宋体 / 书封风", instruction: "保持画面主体与构图不变，将封面文字改为极具设计感与文化厚度的精排衬线宋体，字距舒展高级" },
+  { label: "去掉多余小字", instruction: "保持画面主体、光影和主标题完全不变，干净去除画面中多余的副标题小字或杂乱装饰字，只保留最核心的大字" },
+  { label: "光影更有电影感", instruction: "保持人物主体、构图与所有文字内容位置完全不变，增强画面电影级明暗光影层次与质感，让整体更高级耐看" },
+];
+
 interface LoadedImage {
   img: HTMLImageElement;
   tone: Tone;
@@ -256,6 +266,7 @@ export function CoverStudio() {
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [squarePreviewSrc, setSquarePreviewSrc] = useState<string | null>(null);
   const [canvasPreviewSrc, setCanvasPreviewSrc] = useState<string | null>(null);
+  const [refineNote, setRefineNote] = useState("");
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const squareRef = useRef<HTMLCanvasElement>(null);
@@ -548,6 +559,85 @@ export function CoverStudio() {
     setStep(3);
     window.scrollTo({ top: 0, behavior: "smooth" });
     void runLocalGenerate();
+  }
+
+  /** 基于当前成品图进行局部精修（i2i 锁定原图构图与人物，仅修改用户指定的字体/颜色/位置/细节）。 */
+  async function runRefineCurrent(customInstruction?: string, badgeLabel?: string) {
+    if (genBusy || !base) return;
+    const instruction = (customInstruction ?? refineNote).trim();
+    if (!instruction) return;
+
+    const currentSrc = canvasPreviewSrc || base.img.src;
+    setGenBusy(true);
+    setGenSec(0);
+    setGenDoneSec(null);
+    setGenError(null);
+    setStageView("full");
+    const startedAt = Date.now();
+    const timer = window.setInterval(() => {
+      setGenSec(Math.max(1, Math.floor((Date.now() - startedAt) / 1000)));
+    }, 500);
+    const ctrl = new AbortController();
+    const timeoutId = window.setTimeout(() => ctrl.abort(), 120000);
+    try {
+      const size = spec.orientation === "portrait" ? "1024x1536" : "1536x1024";
+      const res = await fetch("/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          prompt: instruction,
+          size,
+          ratio: spec.sizeLabel,
+          reference_image: currentSrc,
+          edit_mode: "refine",
+        }),
+        signal: ctrl.signal,
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        data?: { b64_json?: string; mime?: string; url?: string }[];
+        error?: { message?: string };
+      };
+      if (!res.ok) throw new Error(data.error?.message || `精修失败（HTTP ${res.status}）`);
+      const first = data.data?.[0];
+      const mime = first?.mime || "image/png";
+      const src = first?.b64_json ? `data:${mime};base64,${first.b64_json}` : first?.url;
+      if (!src) throw new Error("未收到精修后的图片，请稍后重试。");
+      const img = await loadImage(src);
+      const tone = imageTone(img);
+      const elapsed = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
+      const shortTag = badgeLabel || `精修·${[...instruction].slice(0, 6).join("")}`;
+      const ver: GeneratedVersion = {
+        id: `v-${Date.now()}`,
+        src,
+        img,
+        tone,
+        archId: s.archetype,
+        archName: shortTag,
+        sec: elapsed,
+      };
+      setBase({ img, tone, name: `AI 精修 · ${shortTag}`, direct: true });
+      setVersions((prev) => [...prev, ver]);
+      setActiveVerId(ver.id);
+      void saveLocalAsset("base", { src, name: `AI 精修 · ${shortTag}`, direct: true });
+      setTransforms({});
+      setGenUrl(src);
+      setGenDoneSec(elapsed);
+      if (!customInstruction) setRefineNote("");
+    } catch (err) {
+      const aborted = (err as Error)?.name === "AbortError";
+      const msg = (err as Error)?.message?.trim();
+      setGenError(
+        aborted
+          ? "本次精修等待超过 120 秒，请点「再试一次」。"
+          : msg && !/failed to fetch|networkerror/i.test(msg)
+            ? msg
+            : "暂时没连上站内生图引擎，请稍后再试。",
+      );
+    } finally {
+      window.clearInterval(timer);
+      window.clearTimeout(timeoutId);
+      setGenBusy(false);
+    }
   }
 
   async function downloadReference() {
@@ -1367,6 +1457,83 @@ export function CoverStudio() {
                           {busy === "bundle" ? "正在重排打包…" : `一键下载 ${platform.name} 全部 ${platform.scenes.length} 种尺寸 ZIP`}
                         </button>
                       )}
+                    </div>
+                  )}
+
+                  {/* 不满意？一句话基于当前图局部微调（保留原画面，精准改字体/字色/位置/光影，自动生成 V2 对比） */}
+                  {base && (
+                    <div className="studio-choice-card studio-refine-card">
+                      <div className="studio-choice-head">
+                        <strong>
+                          <Wand2 /> 不满意？基于当前图局部微调
+                        </strong>
+                        <span className="studio-choice-badge">保留原画面</span>
+                      </div>
+                      <p className="studio-note">
+                        不用推翻重来：直接告诉 AI 怎么改字体、颜色、位置或细节，精修后会作为新版本放进左侧胶片条对比。
+                      </p>
+                      <div className="studio-refine-presets">
+                        {REFINE_PRESETS.map((p) => (
+                          <button
+                            key={p.label}
+                            type="button"
+                            disabled={genBusy}
+                            onClick={() => void runRefineCurrent(p.instruction, p.label)}
+                          >
+                            {p.label}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="studio-refine-row">
+                        <input
+                          value={refineNote}
+                          maxLength={120}
+                          disabled={genBusy}
+                          placeholder="例如：把“普通人的”改成深黑色、文字稍微往左挪一点避开安全区虚线"
+                          onChange={(e) => setRefineNote(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" && refineNote.trim() && !genBusy) {
+                              e.preventDefault();
+                              void runRefineCurrent();
+                            }
+                          }}
+                        />
+                        <button
+                          type="button"
+                          className="studio-btn studio-primary"
+                          disabled={genBusy || !refineNote.trim()}
+                          onClick={() => void runRefineCurrent()}
+                        >
+                          <Sparkles />
+                          {genBusy ? `精修中 ${genSec}s` : "应用修改"}
+                        </button>
+                      </div>
+
+                      {/* 0 秒无损构图位置微调（不重画，实时救回 1:1 裁切擦边） */}
+                      <div className="studio-mini-nudge">
+                        <div className="studio-mini-nudge-head">
+                          <span>0 秒微调构图位置（实时对齐安全区，无需重新生图）</span>
+                          {(transform.scale !== 1 || transform.offsetX !== 0 || transform.offsetY !== 0) && (
+                            <button type="button" onClick={() => setTransform(DEFAULT_TRANSFORM)}>
+                              还原
+                            </button>
+                          )}
+                        </div>
+                        <div className="studio-mini-sliders">
+                          <label>
+                            缩放
+                            <input type="range" min={1} max={1.8} step={0.01} value={transform.scale} onChange={(e) => setTransform({ ...transform, scale: +e.target.value })} />
+                          </label>
+                          <label>
+                            左右
+                            <input type="range" min={-1} max={1} step={0.01} value={transform.offsetX} onChange={(e) => setTransform({ ...transform, offsetX: +e.target.value })} />
+                          </label>
+                          <label>
+                            上下
+                            <input type="range" min={-1} max={1} step={0.01} value={transform.offsetY} onChange={(e) => setTransform({ ...transform, offsetY: +e.target.value })} />
+                          </label>
+                        </div>
+                      </div>
                     </div>
                   )}
 

@@ -23,7 +23,7 @@ export const Route = createFileRoute("/api/generate")({
           return jsonResp({ error: { message: "站内一键生图服务尚未开启，请先复制下方提示词自己出图。" } }, 503);
         }
 
-        let body: { prompt?: string; size?: string; ratio?: string; reference_image?: string };
+        let body: { prompt?: string; size?: string; ratio?: string; reference_image?: string; edit_mode?: string };
         try {
           body = (await request.json()) as typeof body;
         } catch {
@@ -48,6 +48,9 @@ export const Route = createFileRoute("/api/generate")({
         };
         if (body.reference_image && typeof body.reference_image === "string") {
           payload.reference_image = body.reference_image;
+        }
+        if (body.edit_mode === "refine") {
+          payload.edit_mode = "refine";
         }
 
         try {
