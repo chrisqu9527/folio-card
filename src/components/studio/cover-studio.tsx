@@ -172,11 +172,13 @@ export function CoverStudio() {
   const [busy, setBusy] = useState<string | null>(null);
   const [batch, setBatch] = useState("");
   const [error, setError] = useState<string | null>(null);
-  // 本地测试直连生图配置（仅存本地浏览器，不上传服务器）
-  const [apiBase, setApiBase] = useState("https://api.openai.com/v1");
+  // 生图服务配置（当前内测默认走本机 0 积分桥接，后续可无缝切换云端代理）
+  const [apiBase, setApiBase] = useState("http://127.0.0.1:8788/v1");
   const [apiKey, setApiKey] = useState("");
-  const [apiModel, setApiModel] = useState("gpt-image-1");
+  const [apiModel, setApiModel] = useState("seedream_5.0_lite");
   const [genBusy, setGenBusy] = useState(false);
+  const [genSec, setGenSec] = useState(0);
+  const [genDoneSec, setGenDoneSec] = useState<number | null>(null);
   const [genUrl, setGenUrl] = useState<string | null>(null);
   const [genError, setGenError] = useState<string | null>(null);
 
@@ -191,9 +193,10 @@ export function CoverStudio() {
     setHydrated(true);
     try {
       const saved = JSON.parse(localStorage.getItem("folio-local-gpt") || "{}");
-      if (saved.apiBase) setApiBase(saved.apiBase);
+      const staleOpenAI = typeof saved.apiBase === "string" && saved.apiBase.includes("api.openai.com") && !saved.apiKey;
+      if (saved.apiBase && !staleOpenAI) setApiBase(saved.apiBase);
       if (saved.apiKey) setApiKey(saved.apiKey);
-      if (saved.apiModel) setApiModel(saved.apiModel);
+      if (saved.apiModel && !staleOpenAI) setApiModel(saved.apiModel);
     } catch {
       // 忽略本地存储读取异常
     }
@@ -353,7 +356,16 @@ export function CoverStudio() {
 
   async function runLocalGenerate() {
     setGenBusy(true);
+    setGenSec(0);
+    setGenDoneSec(null);
     setGenError(null);
+    setGenUrl(null);
+    const startedAt = Date.now();
+    const timer = window.setInterval(() => {
+      setGenSec(Math.max(1, Math.floor((Date.now() - startedAt) / 1000)));
+    }, 500);
+    const ctrl = new AbortController();
+    const timeoutId = window.setTimeout(() => ctrl.abort(), 60000);
     try {
       const size = spec.orientation === "portrait" ? "1024x1536" : "1536x1024";
       const headers: Record<string, string> = { "Content-Type": "application/json" };
@@ -372,21 +384,29 @@ export function CoverStudio() {
         method: "POST",
         headers,
         body: JSON.stringify(payload),
+        signal: ctrl.signal,
       });
       const data = (await res.json().catch(() => ({}))) as { data?: { b64_json?: string; url?: string }[]; error?: { message?: string } };
       if (!res.ok) throw new Error(data.error?.message || `生成失败（HTTP ${res.status}）`);
       const first = data.data?.[0];
       const src = first?.b64_json ? `data:image/png;base64,${first.b64_json}` : first?.url;
       if (!src) throw new Error("未收到生成的图片，请稍后重试");
-      setGenUrl(src);
-      // 自动铺到左侧画布，可直接进入第 4 步微调导出
       const img = await loadImage(src);
       setBase({ img, tone: imageTone(img), name: "AI 生成底图" });
       void saveLocalAsset("base", { src, name: "AI 生成底图" });
       setTransforms({});
-    } catch {
-      setGenError("当前为免费体验版，站内一键直出正在灰度开放中；请先复制上方提示词生成底图后，直接拖入或粘贴进来。");
+      setGenUrl(src);
+      setGenDoneSec(Math.max(1, Math.round((Date.now() - startedAt) / 1000)));
+    } catch (err) {
+      const aborted = (err as Error)?.name === "AbortError";
+      setGenError(
+        aborted
+          ? "生成超时（超过 60 秒），请稍后重试，或直接用下方「方式二：复制提示词」自己出图。"
+          : "当前未连上站内一键生图服务；请直接使用下方「方式二：复制提示词」出图，或上传本地照片合成。",
+      );
     } finally {
+      window.clearInterval(timer);
+      window.clearTimeout(timeoutId);
       setGenBusy(false);
     }
   }
@@ -636,7 +656,16 @@ export function CoverStudio() {
             style={{ aspectRatio: `${spec.width} / ${spec.height}`, maxWidth: spec.orientation === "portrait" ? 320 : 640 }}
           >
             <canvas ref={canvasRef} className="studio-canvas" aria-label="封面实时预览画布" />
-            {fontsLoading && <span className="studio-font-pill">精排字体加载中…</span>}
+            {genBusy && (
+              <div className="studio-gen-overlay" role="status" aria-live="polite">
+                <div className="studio-gen-spinner" />
+                <strong>正在生成高清成品封面…</strong>
+                <span>
+                  {genSec < 4 ? "正在构图与匹配光影" : genSec < 12 ? "正在渲染 2K 画面细节" : "正在精修并自动合入大字"} · 已用 {genSec} 秒
+                </span>
+              </div>
+            )}
+            {fontsLoading && !genBusy && <span className="studio-font-pill">精排字体加载中…</span>}
             {showSafe && spec.safe && (
               <div className="studio-safe" style={{ left: pct(spec.safe.x, spec.width), top: pct(spec.safe.y, spec.height), width: pct(spec.safe.w, spec.width), height: pct(spec.safe.h, spec.height) }}>
                 <span>1:1 方图安全区</span>
@@ -992,7 +1021,7 @@ export function CoverStudio() {
                     <div className="studio-row">
                       <button className="studio-btn studio-primary" disabled={genBusy} onClick={() => void runLocalGenerate()}>
                         <Sparkles />
-                        {genBusy ? "正在生成成品封面…" : "一键生成封面"}
+                        {genBusy ? `正在生成成品封面…（${genSec}s）` : "一键生成封面"}
                       </button>
                       <label className="studio-btn studio-file">
                         <ImagePlus />
@@ -1000,8 +1029,25 @@ export function CoverStudio() {
                         <input type="file" accept="image/*" onChange={(e) => void onBaseFile(e.target.files?.[0])} />
                       </label>
                     </div>
+                    {genBusy && (
+                      <div className="studio-gen-progress" role="status" aria-live="polite">
+                        <div className="studio-gen-progress-head">
+                          <span>
+                            {genSec < 4 ? "正在构图并连接画师引擎…" : genSec < 12 ? "正在渲染 2K 高清画面（通常需要 15–25 秒）…" : "即将完成，正在自动合入中文大字…"}
+                          </span>
+                          <b>{genSec}s</b>
+                        </div>
+                        <div className="studio-gen-bar">
+                          <i style={{ width: `${Math.min(94, 12 + genSec * 4)}%` }} />
+                        </div>
+                      </div>
+                    )}
                     {genError && <p className="studio-note is-warn">{genError}</p>}
-                    {genUrl && <p className="studio-note">成品封面已生成到左侧画布，请立即点击下方按钮下载保存！</p>}
+                    {genUrl && !genBusy && (
+                      <p className="studio-note is-ok">
+                        成品封面已生成{genDoneSec ? `（用时 ${genDoneSec} 秒）` : ""}！请立即点击下方按钮下载保存。
+                      </p>
+                    )}
                   </div>
 
                   {/* 成品下载区（生成或上传照片后立即高亮） */}
