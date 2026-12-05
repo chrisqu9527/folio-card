@@ -1225,6 +1225,59 @@ export function CoverStudio() {
                     })}
                   </div>
 
+                  {/* 更多流派直接摊开成高清视觉画廊（不再藏在不起眼的折叠条里！） */}
+                  {(() => {
+                    const allList = platform.id === "wechat" ? wechatArchetypes : viralArchetypes;
+                    const recommendedIds = new Set(plans.map((p) => p.archetype));
+                    const moreList = allList.filter((a) => !recommendedIds.has(a.id));
+                    if (!moreList.length) return null;
+                    return (
+                      <div className="studio-more-sec">
+                        <div className="studio-more-head">
+                          <strong>更多「{platform.name}」爆款流派（共 {moreList.length} 套，点卡片直接切换）</strong>
+                          <span>全部支持 2K 直出与 3D 景深 / 光影共生</span>
+                        </div>
+                        <div className="studio-more-grid" role="radiogroup" aria-label={`更多 ${platform.name} 爆款流派`}>
+                          {moreList.map((a) => {
+                            const active = s.archetype === a.id;
+                            return (
+                              <button
+                                key={a.id}
+                                type="button"
+                                role="radio"
+                                aria-checked={active}
+                                className={`studio-more-card${active ? " is-on" : ""}`}
+                                onClick={() => {
+                                  selectArchetype(a.id);
+                                  if (a.id === "wx-cinema") {
+                                    s.setContent({ title: "" });
+                                  } else if (s.videoTitle.trim()) {
+                                    const nextText = suggestCoverTexts(s.videoTitle.trim(), a.id, s.subject)[0];
+                                    if (nextText !== undefined) s.setContent({ title: nextText });
+                                  }
+                                }}
+                              >
+                                <div className="studio-more-media">
+                                  <img src={archetypePreviewSrc(a.id, platform.id)} alt={a.name} loading="lazy" />
+                                  <span className="studio-more-tag">{a.outlier}</span>
+                                  {active && (
+                                    <span className="studio-gal-picked">
+                                      <Check /> 已选中
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="studio-more-body">
+                                  <strong>{a.name}</strong>
+                                  <small>{a.bestFor}</small>
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })()}
+
                   <div className="studio-gal-confirm">
                     <label className="studio-field">
                       <span className="studio-field-head">
@@ -1237,46 +1290,33 @@ export function CoverStudio() {
                     </label>
                   </div>
 
-                  <details className="studio-fold">
-                    <summary>
-                      {platform.id === "wechat"
-                        ? `展开「公众号」全部 ${wechatArchetypes.length} 套 10w+ 爆款流派（电影0字大片 / 暗黑景深 / 强对比 / 悬念问号 / 复古拼贴…）`
-                        : `想看更多？展开「${platform.name}」全部 ${viralArchetypes.length} 种爆款构图`}
-                    </summary>
-                    <div className="studio-fold-body">
-                      <div className="studio-arch-list" role="radiogroup" aria-label={`${platform.name} 适用构图原型`}>
-                        {(platform.id === "wechat" ? wechatArchetypes : viralArchetypes).map((a) => (
-                          <button
-                            key={a.id}
-                            role="radio"
-                            aria-checked={s.archetype === a.id}
-                            className={s.archetype === a.id ? "is-on" : ""}
-                            onClick={() => {
-                              selectArchetype(a.id);
-                              if (a.id === "wx-cinema") {
-                                s.setContent({ title: "" });
-                              } else if (s.videoTitle.trim()) {
-                                const nextText = suggestCoverTexts(s.videoTitle.trim(), a.id, s.subject)[0];
-                                if (nextText !== undefined) s.setContent({ title: nextText });
-                              }
-                            }}
-                          >
-                            <div className={`studio-arch-mini${platform.id === "wechat" ? " is-wide" : ""}`}>
-                              <img src={archetypePreviewSrc(a.id, platform.id)} alt={a.name} className="studio-arch-real-img" loading="lazy" />
-                            </div>
-                            <div className="studio-arch-meta">
-                              <div className="studio-arch-row">
-                                <strong>{a.name}</strong>
-                                <em>{a.outlier}</em>
-                              </div>
-                              <span>{a.titlePosLabel} · {a.subjectPosLabel}</span>
-                              <small>适合：{a.bestFor}</small>
-                            </div>
-                          </button>
-                        ))}
+                  {/* 出图前确认面板：清晰核对平台尺寸 + 已选流派 + 封面大字，一键确认起飞 */}
+                  <div className="studio-confirm-bar" role="region" aria-label="确认封面方案并开始生成">
+                    <div className="studio-confirm-summary">
+                      <img src={archetypePreviewSrc(s.archetype, platform.id)} alt={activeArchetype.name} className="studio-confirm-thumb" />
+                      <div className="studio-confirm-meta">
+                        <span className="studio-confirm-kicker">
+                          <CheckCircle2 /> 已选定出图方案 · 确认无误后点右侧生成
+                        </span>
+                        <div className="studio-confirm-tags">
+                          <b>{platform.name} · {spec.safe ? "2.35:1 + 1:1方图" : spec.sizeLabel}</b>
+                          <em>流派：{activeArchetype.name}</em>
+                          <span>大字：{s.content.title.trim() ? `「${s.content.title.trim()}」` : "0 字纯画面大片"}</span>
+                        </div>
                       </div>
                     </div>
-                  </details>
+                    <div className="studio-confirm-actions">
+                      <button
+                        type="button"
+                        className="studio-btn studio-primary studio-btn-lg"
+                        disabled={!effectiveSubject || genBusy}
+                        onClick={launchDirectGenerate}
+                      >
+                        <Check />
+                        确认方案，立即生成 2K 封面（免费）
+                      </button>
+                    </div>
+                  </div>
                 </>
               )}
             </div>

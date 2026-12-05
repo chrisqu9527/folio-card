@@ -4314,3 +4314,166 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+
+/* v5.0.4 第 2 步：摊开式「更多爆款流派」高清画廊 + 出图前确认面板 */
+.studio-more-sec {
+  display: grid;
+  gap: 12px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.studio-more-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.studio-more-head strong {
+  font-size: 15px;
+  color: #fff;
+}
+.studio-more-head span {
+  font-size: 12px;
+  color: rgba(244, 245, 247, 0.56);
+}
+.studio-more-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 12px;
+}
+.studio-more-card {
+  padding: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1.5px solid rgba(255, 255, 255, 0.12);
+  background: #12141a;
+  color: #f4f5f7;
+  text-align: left;
+  cursor: pointer;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.studio-more-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(204, 255, 0, 0.55);
+}
+.studio-more-card.is-on {
+  border-color: #ccff00;
+  box-shadow: 0 0 0 1px #ccff00, 0 12px 28px rgba(0, 0, 0, 0.4);
+  background: rgba(204, 255, 0, 0.06);
+}
+.studio-more-media {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: #0b0c0e;
+  overflow: hidden;
+}
+.studio-more-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.studio-more-tag {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(11, 12, 14, 0.82);
+  color: #ccff00;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+.studio-more-body {
+  padding: 10px 12px;
+  display: grid;
+  gap: 4px;
+  align-content: start;
+}
+.studio-more-body strong {
+  font-size: 14px;
+  color: #fff;
+}
+.studio-more-body small {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: rgba(244, 245, 247, 0.6);
+}
+
+/* 出图前确认面板 */
+.studio-confirm-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 18px;
+  border-radius: 16px;
+  border: 1.5px solid rgba(204, 255, 0, 0.45);
+  background: linear-gradient(135deg, rgba(204, 255, 0, 0.1), rgba(20, 23, 30, 0.94));
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.4);
+}
+.studio-confirm-summary {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  flex: 1 1 360px;
+}
+.studio-confirm-thumb {
+  width: 96px;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  flex: none;
+}
+.studio-confirm-meta {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.studio-confirm-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #ccff00;
+}
+.studio-confirm-kicker svg {
+  width: 14px;
+  height: 14px;
+}
+.studio-confirm-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.studio-confirm-tags b {
+  color: #fff;
+}
+.studio-confirm-tags em {
+  font-style: normal;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #f4f5f7;
+  font-size: 12px;
+  font-weight: 600;
+}
+.studio-confirm-tags span {
+  color: rgba(244, 245, 247, 0.78);
+  font-size: 12.5px;
+}
+.studio-confirm-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
