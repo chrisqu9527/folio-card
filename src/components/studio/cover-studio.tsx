@@ -358,7 +358,7 @@ export function CoverStudio() {
 
   async function runLocalGenerate() {
     if (!apiBase.trim()) {
-      setGenError("请先填写 API Base URL（如 http://127.0.0.1:8000/v1 或 https://api.openai.com/v1）");
+      setGenError("暂未开启云端直出，请复制上方提示词生成后拖入底图，或在下方「自定义生图接口」填入自己的 Key。");
       return;
     }
     setGenBusy(true);
@@ -374,7 +374,7 @@ export function CoverStudio() {
         ratio: spec.sizeLabel,
         n: 1,
       };
-      // 如果用户在第 3 步上传了角色参考图，一并透传给本机桥接走图生图锁脸
+      // 如果用户在第 3 步上传了角色参考图，一并透传走图生图锁脸
       if (charRef?.src) payload.reference_image = charRef.src;
       const res = await fetch(`${apiBase.trim().replace(/\/+$/, "")}/images/generations`, {
         method: "POST",
@@ -382,18 +382,18 @@ export function CoverStudio() {
         body: JSON.stringify(payload),
       });
       const data = (await res.json().catch(() => ({}))) as { data?: { b64_json?: string; url?: string }[]; error?: { message?: string } };
-      if (!res.ok) throw new Error(data.error?.message || `请求失败（HTTP ${res.status}）`);
+      if (!res.ok) throw new Error(data.error?.message || `生成失败（HTTP ${res.status}）`);
       const first = data.data?.[0];
       const src = first?.b64_json ? `data:image/png;base64,${first.b64_json}` : first?.url;
-      if (!src) throw new Error("接口未返回图片数据");
+      if (!src) throw new Error("未收到生成的图片，请稍后重试");
       setGenUrl(src);
-      // 自动铺到左侧画布并进入第 4 步体检导出
+      // 自动铺到左侧画布，可直接进入第 4 步微调导出
       const img = await loadImage(src);
       setBase({ img, tone: imageTone(img), name: "AI 生成底图" });
       void saveLocalAsset("base", { src, name: "AI 生成底图" });
       setTransforms({});
-    } catch (e) {
-      setGenError((e as Error).message || "生图请求失败，请检查地址、CORS 或 Key");
+    } catch {
+      setGenError("当前为免费体验版，暂未开启云端直出；请复制上方提示词生图后拖入，或在下方「自定义生图接口」填入自己的 Key。");
     } finally {
       setGenBusy(false);
     }
@@ -1211,35 +1211,25 @@ export function CoverStudio() {
                 </div>
               )}
 
+              <div className="studio-export-box">
+                <button className="studio-btn studio-primary" disabled={genBusy || !effectiveSubject} onClick={() => void runLocalGenerate()}>
+                  <Sparkles />
+                  {genBusy ? "正在生成封面…" : "生成封面"}
+                </button>
+                {genError && <p className="studio-note is-warn">{genError}</p>}
+                {genUrl && <p className="studio-note">封面底图已铺入左侧画布，点「下一步」即可微调和下载。</p>}
+              </div>
+
               <details className="studio-fold">
-                <summary>本地测试 · 直连本机即梦（0 积分）/ OpenAI 接口一键出图</summary>
+                <summary>自定义生图接口（可选）</summary>
                 <div className="studio-fold-body">
-                  <div className="studio-row">
-                    <button
-                      type="button"
-                      className="studio-btn"
-                      onClick={() => saveLocalApi({ apiBase: "http://127.0.0.1:8788/v1", apiModel: "seedream_5.0_lite", apiKey: "" })}
-                    >
-                      一键填入：即梦 5.0 Lite（0 积分）
-                    </button>
-                    <button
-                      type="button"
-                      className="studio-btn"
-                      onClick={() => saveLocalApi({ apiBase: "http://127.0.0.1:8788/v1", apiModel: "high_aes_general_v50_flash", apiKey: "" })}
-                    >
-                      切 5.0 Flash（极速）
-                    </button>
-                  </div>
-                  <small>
-                    本机先运行 <code>node scripts/local-dreamina-bridge.mjs</code>；如上方传了「角色参考图」，点一键生成会自动走图生图锁脸。
-                  </small>
                   <label className="studio-field">
-                    API Base URL
-                    <input value={apiBase} onChange={(e) => saveLocalApi({ apiBase: e.target.value })} placeholder="http://127.0.0.1:8788/v1" />
+                    接口地址
+                    <input value={apiBase} onChange={(e) => saveLocalApi({ apiBase: e.target.value })} placeholder="https://api.openai.com/v1" />
                   </label>
                   <div className="studio-row">
                     <label className="studio-field">
-                      API Key（仅存本机）
+                      API Key（仅存本地）
                       <input type="password" value={apiKey} placeholder="sk-..." onChange={(e) => saveLocalApi({ apiKey: e.target.value })} />
                     </label>
                     <label className="studio-field studio-narrow">
@@ -1247,12 +1237,6 @@ export function CoverStudio() {
                       <input value={apiModel} onChange={(e) => saveLocalApi({ apiModel: e.target.value })} />
                     </label>
                   </div>
-                  <button className="studio-btn studio-primary" disabled={genBusy} onClick={() => void runLocalGenerate()}>
-                    <Sparkles />
-                    {genBusy ? "正在生成并自动铺入画布…" : `直接生成 ${spec.sizeLabel} 并铺入画布`}
-                  </button>
-                  {genError && <p className="studio-note is-warn">{genError}</p>}
-                  {genUrl && <p className="studio-note">已自动铺入左侧画布，可直接点「下一步」微调和导出全尺寸。</p>}
                 </div>
               </details>
             </div>
