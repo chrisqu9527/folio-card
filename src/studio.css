@@ -4576,3 +4576,33 @@
   width: 100%;
   accent-color: #ccff00;
 }
+
+
+/* v5.2.0 多平台真实画幅自适应画廊排版（2.35:1 超宽 / 3:4 竖版 / 4:3 / 16:9） */
+.studio-gallery-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+.studio-gallery-grid.is-orient-portrait {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.studio-gallery-grid.is-orient-portrait .studio-gal-visual {
+  max-height: 320px;
+}
+.studio-gallery-grid.is-orient-wide {
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+}
+.studio-more-media {
+  max-height: 240px;
+}
+.studio-quick-card img {
+  max-height: 150px;
+}
+@media (max-width: 780px) {
+  .studio-gallery-grid.is-orient-portrait {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

@@ -464,15 +464,80 @@ export function suggestPlans(input: PlanInput): CoverPlan[] {
   }
 
   const d = domainById(input.domain);
-  let order = [...d.archetypes];
+
+  // 按不同平台的真实流量基因与画幅特征，制定差异化的流派优先级与平台专属推荐理由
+  let order: ArchetypeId[];
+  let platformReasons: Partial<Record<ArchetypeId, string>> = {};
+
+  if (input.scene === "xhs") {
+    // 小红书 3:4 双列瀑布流：高明度杂志留白、3D 竖版封面感、自然光情绪特写最吃香
+    order =
+      input.domain === "tech" || input.domain === "finance"
+        ? ["typography", "depth3d", "evidence"]
+        : input.domain === "history" || input.domain === "science"
+          ? ["typography", "spectacle", "closeup"]
+          : ["typography", "closeup", "depth3d"];
+    platformReasons = {
+      typography: "小红书 3:4 瀑布流王牌：上方高明度杂志留白排清晰大字，下方高质感静物，在双列信息流里极清爽抓眼。",
+      depth3d: "小红书高收藏时尚杂志封面感：主体居中遮挡背后竖版巨字，高级感瞬间秒杀普通图文笔记。",
+      closeup: "小红书真实人设最稳打法：3:4 自然光半身近景+真实情绪，第一眼建立强信任与亲切感。",
+      evidence: "小红书干货收藏神器：3:4 竖版一图看懂核心证据/对比结论，天然拉高收藏与转发率。",
+      spectacle: "小红书美学大片路线：3:4 竖构图视觉奇观，靠强烈审美氛围让人停滑点赞。",
+      split50: "小红书前后对比必杀：上下或左右 50-50 反差图，0.3 秒看懂改造/评测结果。",
+    };
+  } else if (input.scene === "douyin34" || input.scene === "douyin43" || input.scene === "channels34" || input.scene === "channels43") {
+    // 抖音 / 视频号：0.3 秒停滑冲击力 + 底部 20% 避让文案栏
+    const isChannels = input.scene.startsWith("channels");
+    const pfName = isChannels ? "视频号" : "抖音";
+    order =
+      input.domain === "finance" || input.domain === "politics"
+        ? ["split50", "typography", "depth3d"]
+        : input.domain === "tech"
+          ? ["depth3d", "typography", "split50"]
+          : ["typography", "split50", "closeup"];
+    platformReasons = {
+      typography: `${pfName} 3 秒停滑利器：深暗压底 + 中上部超大反差金句，底部自然留暗避开点赞与文案遮挡。`,
+      split50: `${pfName}高完播反差钩子：强烈前后/好坏对比一眼制造认知冲突，逼着观众点进主页看完整版。`,
+      depth3d: `${pfName}大片质感天花板：核心主体自然遮挡背后巨字，刷信息流时一眼区别于廉价口播封面。`,
+      closeup: `${pfName}真人出镜最强信任感：强情绪特写锁在中上部安全区，眼神直击镜头拉高点击率。`,
+      evidence: `${pfName}硬核实证路线：高对比数据/红框证据直给，适合干货测评与商业拆解。`,
+      spectacle: `${pfName}史诗视觉钩子：震撼大场景构图，适合人文历史与深度故事号。`,
+    };
+  } else if (input.scene === "youtube") {
+    // YouTube 16:9 国际长视频：大情绪特写、红框强证据、电影级奇观与 3D 海报最跑 Outlier
+    order =
+      input.domain === "science" || input.domain === "history"
+        ? ["spectacle", "evidence", "closeup"]
+        : input.domain === "tech" || input.domain === "finance"
+          ? ["evidence", "depth3d", "closeup"]
+          : ["closeup", "evidence", "spectacle"];
+    platformReasons = {
+      closeup: "YouTube 百万 Outlier 第一原型：强情绪人物近景 + 极简 2–4 词信息差钩子，全球通用高 CTR。",
+      evidence: "YouTube 深度调查/财经必杀：红圈/红线视觉证据直击痛点，和标题形成黄金信息差。",
+      spectacle: "YouTube 科普与历史长片王牌：电影级巨物奇观构图，零多余废话直接靠画面震住观众。",
+      depth3d: "YouTube 科技/人物专访高级海报风：主体遮挡背后巨型标题，极高专业频道质感。",
+      split50: "YouTube 评测与对决经典结构：左右 50-50 极限反差，一眼看懂核心冲突。",
+      typography: "YouTube 极简大字冲击：纯暗底大字提问，配合单一核心符号直击好奇心。",
+    };
+  } else {
+    // B站 16:9 / 4:3 / 3:4：知识含金量 + 叙事张力 + 右下角避让时长角标
+    order = [...d.archetypes];
+    platformReasons = {
+      spectacle: "B站历史/科普百万播放常客：巨物大场景配小人物比例尺，右下角留暗完美避开时长角标。",
+      depth3d: "B站科技/深度长片王牌：IMAX 级 3D 主体遮字层次，在 B站首页推荐流里一眼高级出圈。",
+      evidence: "B站硬核科普/财经高点击打法：发光细节或红线趋势图一眼展现内容含金量。",
+      closeup: "B站人物纪实与 UP 主个人频道主力：真实情绪半身近景，代入感与点开欲极强。",
+      split50: "B站时政/评测对决结构：高对比双面反差，天然自带讨论度与弹幕话题感。",
+      typography: "B站数码/观点类极简大字报：居中物件 + 对称巨字，0.5 秒制造强烈年代或认知反差。",
+    };
+  }
+
   if (input.onCamera === true) {
     order = ["closeup", ...order.filter((a) => a !== "closeup")];
   } else if (input.onCamera === false && order[0] === "closeup") {
     // 不露脸：贴脸特写往后放（仍可用插画或历史人物），先给不依赖真人的构图
     order = [...order.slice(1), "closeup"];
   }
-  // 小红书竖版：极简大字报在小红书干货里很常见，没有就补到第三位
-  if (input.scene === "xhs" && !order.includes("typography")) order = [...order.slice(0, 2), "typography"];
 
   return order.slice(0, 3).map((id) => {
     const arch = archetypeById(id);
@@ -480,7 +545,7 @@ export function suggestPlans(input: PlanInput): CoverPlan[] {
     return {
       archetype: id,
       name: arch.name,
-      reason: [d.reasons[id] ?? arch.bestFor, faceReason].filter(Boolean).join(" "),
+      reason: [platformReasons[id] ?? d.reasons[id] ?? arch.bestFor, faceReason].filter(Boolean).join(" "),
       coverTexts: suggestCoverTexts(input.title, id, input.subject),
       needsFace: id === "closeup" && input.onCamera === true,
       generic: !d.hasData,

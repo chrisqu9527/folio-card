@@ -1257,11 +1257,30 @@ export function CoverStudio() {
           {step === 2 && (
             <div className="studio-step-card studio-gallery-card">
               <div className="studio-gallery-head">
-                <div>
-                  <span className="studio-kicker-pill">为「{platform.name} · {domainMeta.label}」严选</span>
-                  <h2>第 2 步 · 挑一套视觉流派，点一下直接出大片</h2>
+                <div className="studio-gallery-top">
+                  <div>
+                    <span className="studio-kicker-pill">
+                      为「{platform.name} {spec.sizeLabel} · {domainMeta.label}」专属严选
+                    </span>
+                    <h2>第 2 步 · 挑一套适合「{platform.name}」的视觉流派</h2>
+                  </div>
+                  {platform.scenes.length > 1 && (
+                    <div className="studio-size-pills" role="group" aria-label="切换当前平台画幅尺寸">
+                      <strong>切换画幅</strong>
+                      {platform.scenes.map((id) => {
+                        const sc = scenes[id];
+                        return (
+                          <button key={sc.id} type="button" className={spec.id === sc.id ? "is-on" : ""} onClick={() => s.setScene(sc.id)}>
+                            {sc.sizeLabel}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
-                <p className="studio-note">点击卡片切换流派，再挑一句抓人眼球的封面大字，底部一键免费出 2K 成品。</p>
+                <p className="studio-note">
+                  不同平台的流量打法与画幅比例不同，以下已按「{platform.name} {spec.sizeLabel}（{spec.width}×{spec.height}）」专属排序。
+                </p>
               </div>
 
               {!s.videoTitle.trim() ? (
@@ -1276,14 +1295,22 @@ export function CoverStudio() {
                 </div>
               ) : (
                 <>
-                  <div className="studio-gallery-grid">
+                  <div className={`studio-gallery-grid is-orient-${spec.orientation}`}>
                     {plans.map((p, i) => {
                       const active = s.archetype === p.archetype;
                       return (
                         <article key={p.archetype} className={`studio-gal-item${active ? " is-on" : ""}`}>
-                          <button type="button" className="studio-gal-visual" onClick={() => selectArchetype(p.archetype)} aria-pressed={active}>
+                          <button
+                            type="button"
+                            className="studio-gal-visual"
+                            style={{ aspectRatio: `${spec.width} / ${spec.height}` }}
+                            onClick={() => selectArchetype(p.archetype)}
+                            aria-pressed={active}
+                          >
                             <img src={archetypePreviewSrc(p.archetype, platform.id)} alt={p.name} loading="lazy" />
-                            <span className="studio-gal-badge">{i === 0 ? "首选推荐" : `流派 ${i + 1}`}</span>
+                            <span className="studio-gal-badge">
+                              {i === 0 ? `${platform.short}首选` : `推荐 ${i + 1}`} · {spec.sizeLabel}
+                            </span>
                             {active && (
                               <span className="studio-gal-picked">
                                 <Check /> 已选中
@@ -1347,9 +1374,14 @@ export function CoverStudio() {
                                   }
                                 }}
                               >
-                                <div className="studio-more-media">
-                                  <img src={archetypePreviewSrc(a.id, platform.id)} alt={a.name} loading="lazy" />
-                                  <span className="studio-more-tag">{a.outlier}</span>
+                                <div className="studio-more-media" style={{ aspectRatio: `${spec.width} / ${spec.height}` }}>
+                                  <img
+                              src={archetypePreviewSrc(a.id, platform.id)}
+                              alt={a.name}
+                              loading="lazy"
+                              style={{ aspectRatio: `${spec.width} / ${spec.height}` }}
+                            />
+                                  <span className="studio-more-tag">{a.outlier} · {spec.sizeLabel}</span>
                                   {active && (
                                     <span className="studio-gal-picked">
                                       <Check /> 已选中
@@ -1589,7 +1621,12 @@ export function CoverStudio() {
                             title={a.bestFor}
                             onClick={() => void runLocalGenerate({ archId: a.id })}
                           >
-                            <img src={archetypePreviewSrc(a.id, platform.id)} alt={a.name} loading="lazy" />
+                            <img
+                              src={archetypePreviewSrc(a.id, platform.id)}
+                              alt={a.name}
+                              loading="lazy"
+                              style={{ aspectRatio: `${spec.width} / ${spec.height}` }}
+                            />
                             <span>{a.name}</span>
                           </button>
                         ))}
