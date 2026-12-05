@@ -368,21 +368,16 @@ export function CoverStudio() {
     const timeoutId = window.setTimeout(() => ctrl.abort(), 60000);
     try {
       const size = spec.orientation === "portrait" ? "1024x1536" : "1536x1024";
-      const headers: Record<string, string> = { "Content-Type": "application/json" };
-      if (apiKey.trim()) headers.Authorization = `Bearer ${apiKey.trim()}`;
       const payload: Record<string, unknown> = {
-        model: apiModel.trim() || "seedream_5.0_lite",
         prompt: internalBasePrompt,
         size,
         ratio: spec.sizeLabel,
-        n: 1,
       };
       // 如果用户在第 3 步上传了角色参考图，一并透传走图生图锁脸
       if (charRef?.src) payload.reference_image = charRef.src;
-      const endpoint = apiBase.trim() || "http://127.0.0.1:8788/v1";
-      const res = await fetch(`${endpoint.replace(/\/+$/, "")}/images/generations`, {
+      const res = await fetch("/api/generate", {
         method: "POST",
-        headers,
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
         signal: ctrl.signal,
       });
