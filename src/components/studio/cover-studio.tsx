@@ -704,7 +704,10 @@ export function CoverStudio() {
           {step === 1 && (
             <div className="studio-step-card">
               <h2>{platform.id === "wechat" ? "第 1 步 · 文章叫什么，发到哪？" : "第 1 步 · 视频叫什么，发到哪？"}</h2>
-              <p className="studio-note">先填好这几项，点底部「查看 3 套封面排版方案」后，再为你展示对应的大致排版与 200px 体检。</p>
+              <p className="studio-note">
+                先填好这几项，点底部按钮后，为你展示「{platform.name}」
+                {platform.scenes.length > 1 ? `全部 ${platform.scenes.length} 种尺寸` : spec.sizeLabel}的大致排版与 200px 体检。
+              </p>
 
               <label className="studio-field">
                 <span className="studio-field-head">
@@ -1042,7 +1045,13 @@ export function CoverStudio() {
               <div className="studio-seg studio-seg-2" role="radiogroup" aria-label="出图方式">
                 <button role="radio" aria-checked={s.promptTarget === "base"} className={s.promptTarget === "base" ? "is-on" : ""} onClick={() => s.setPromptTarget("base")}>
                   <strong>画无字底图（推荐）</strong>
-                  <small>粘回来代码排字，一次出全尺寸</small>
+                  <small>
+                    {platform.scenes.length > 1
+                      ? `粘回来代码排字，一次出 ${platform.scenes.length} 种尺寸`
+                      : spec.safe
+                        ? "粘回来代码排字，自动出头条大图 + 1:1 方图"
+                        : `粘回来代码排字，导出高清 ${spec.sizeLabel} 成品`}
+                  </small>
                 </button>
                 <button role="radio" aria-checked={s.promptTarget === "direct"} className={s.promptTarget === "direct" ? "is-on" : ""} onClick={() => s.setPromptTarget("direct")}>
                   <strong>GPT 直接带字出图</strong>
@@ -1244,8 +1253,20 @@ export function CoverStudio() {
 
           {step === 4 && (
             <div className="studio-step-card">
-              <h2>第 4 步 · 微调与全尺寸导出</h2>
-              <p className="studio-note">确认左侧 200px 红绿灯体检全绿后，直接导出当前 PNG，或用代码一键重排出本平台全部尺寸。</p>
+              <h2>
+                {platform.scenes.length > 1
+                  ? `第 4 步 · 微调与 ${platform.scenes.length} 种尺寸导出`
+                  : spec.safe
+                    ? "第 4 步 · 微调与导出（2.35:1 + 1:1 方图）"
+                    : `第 4 步 · 微调与导出（${spec.sizeLabel}）`}
+              </h2>
+              <p className="studio-note">
+                {platform.scenes.length > 1
+                  ? `确认左侧 200px 红绿灯体检全绿后，可下载当前 PNG，或一键打包本平台全部 ${platform.scenes.length} 种尺寸。`
+                  : spec.safe
+                    ? "确认左侧 200px 手机小图清晰后，一键下载头条大图与 1:1 转发方图。"
+                    : `确认左侧 200px 红绿灯体检全绿后，直接下载高清 ${spec.sizeLabel} 封面。`}
+              </p>
 
               {base && (
                 <div className="studio-sliders">
@@ -1429,7 +1450,11 @@ export function CoverStudio() {
                   setStep((step + 1) as StepId);
                 }}
               >
-                {step === 1 ? "查看 3 套封面排版方案" : "下一步"}
+                {step === 1
+                  ? platform.scenes.length > 1
+                    ? `查看「${platform.name}」排版方案（${platform.scenes.length} 种尺寸）`
+                    : `查看「${platform.name}」${spec.sizeLabel} 排版方案`
+                  : "下一步"}
                 <ArrowRight />
               </button>
             ) : (
