@@ -4250,3 +4250,67 @@
     width: 256px;
   }
 }
+
+
+/* v5.0.2 第 3 步全量带图流派快选抽卡网格 */
+.studio-quick-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+.studio-quick-head span {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: rgba(244, 245, 247, 0.88);
+}
+.studio-quick-head small {
+  font-size: 11px;
+  color: rgba(244, 245, 247, 0.5);
+}
+.studio-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.studio-quick-card {
+  padding: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1.5px solid rgba(255, 255, 255, 0.12);
+  background: #0d0f14;
+  color: rgba(244, 245, 247, 0.88);
+  cursor: pointer;
+  display: grid;
+  text-align: left;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.studio-quick-card:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: #ccff00;
+}
+.studio-quick-card.is-on {
+  border-color: #ccff00;
+  box-shadow: 0 0 0 1px #ccff00;
+  background: rgba(204, 255, 0, 0.08);
+}
+.studio-quick-card:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.studio-quick-card img {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  display: block;
+}
+.studio-quick-card span {
+  padding: 6px 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

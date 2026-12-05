@@ -5,7 +5,7 @@
  */
 import type { FontId, Palette, TemplateId } from "./model.ts";
 
-export type VideoArchetypeId = "closeup" | "spectacle" | "split50" | "evidence" | "typography";
+export type VideoArchetypeId = "depth3d" | "closeup" | "spectacle" | "split50" | "evidence" | "typography";
 export type WechatArchetypeId =
   | "wx-cinema"
   | "wx-editorial"
@@ -46,6 +46,32 @@ export interface ViralArchetype {
 }
 
 export const viralArchetypes: ViralArchetype[] = [
+  {
+    id: "depth3d",
+    name: "3D 景深 · 主体遮字大片",
+    enName: "3D Depth Behind-Subject Typography",
+    share: "爆款王牌",
+    outlier: "IMAX 海报级",
+    bestFor: "全平台通用 · AI科技、人物专访、商业深度、认知冲击、数码评测",
+    maxTitleChars: 8,
+    shotRule: "深邃电影感影棚暗调背景配一束戏剧逆光，人物半身或核心概念主体稳居画面正中，超巨型粗体标题横跨主体背后并被主体边缘自然遮挡 15%–25%，立出震撼 3D 空间层次",
+    textRule: "2–6 字极简重磅大字（如「24个月」「彻底变天」），超大号横贯画面中后景；右下暗部可补极小 4–6 字点睛副词",
+    gapRule: "人物/主体遮住背后巨字的真实空间穿插感，彻底告别廉价平面贴字，0.3 秒抓死眼球",
+    colorRule: "纯黑/午夜蓝影棚底 + 极净拉丝纯白巨字 + 一束熔岩金/冷青逆光点亮主体轮廓",
+    safeRule: "核心主体与巨字锁在画面中轴，右下角保留自然暗部避开平台时长与点赞角标",
+    modelPrompt:
+      "IMAX 电影海报与顶级杂志封面级 3D 景深大片，深邃纯黑与午夜蓝影棚暗调背景配合极具冲击力的轮廓逆光，画面正中央放置 100% 紧扣主题的人物特写或极具质感的核心概念主体，主体正背后无缝融合超巨型极粗立体标题文字并由人物/主体边缘自然遮挡文字局部 15%–25% 制造震撼的前后空间纵深感，ARRI Alexa 体积光与真实材质质感，视觉冲击力拉满",
+    titlePosLabel: "标题：主体背后 3D 穿插巨字",
+    subjectPosLabel: "主体：正中遮挡背后大字",
+    studioPreset: {
+      template: "fullbleed",
+      palette: { paper: "#090b10", ink: "#ffffff", accent: "#f59e0b" },
+      titleFont: "sans",
+    },
+    references: [
+      { label: "3D 主体遮字电影海报范式", views: "全平台高点击", note: "发光主体居前遮挡背后巨型白字，层次感与高级感拉满", url: "" },
+    ],
+  },
   {
     id: "closeup",
     name: "贴脸情绪特写",

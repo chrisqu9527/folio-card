@@ -123,6 +123,8 @@ function archetypePreviewSrc(archId: ArchetypeId, platformId: string): string {
       return "/showcase/wechat-interact.webp";
     case "wx-polaroid":
       return "/showcase/wechat-polaroid.webp";
+    case "depth3d":
+      return "/showcase/before-after-pro.webp";
     case "closeup":
       return "/showcase/bili-doc.webp";
     case "spectacle":
@@ -1350,25 +1352,30 @@ export function CoverStudio() {
                       </label>
                     </div>
 
-                    {/* 原地换个流派再抽一张（不用退回上一步！） */}
-                    {plans.length > 1 && (
-                      <div className="studio-quick-switch">
-                        <span>想试试别的风格？点一下原地再出一版：</span>
-                        <div className="studio-quick-pills">
-                          {plans.map((p) => (
-                            <button
-                              key={p.archetype}
-                              type="button"
-                              disabled={genBusy}
-                              className={s.archetype === p.archetype ? "is-on" : ""}
-                              onClick={() => void runLocalGenerate({ archId: p.archetype })}
-                            >
-                              {p.name}
-                            </button>
-                          ))}
-                        </div>
+                    {/* 原地换个流派再抽一张：全量带图流派快选（公众号 8 套全展示、其他平台 6 套全展示，含 3D 景深主体遮字！） */}
+                    <div className="studio-quick-switch">
+                      <div className="studio-quick-head">
+                        <span>
+                          换个视觉流派原地再抽一版（共 {platform.id === "wechat" ? wechatArchetypes.length : viralArchetypes.length} 套）
+                        </span>
+                        <small>点哪张图直接原地出同款对比</small>
                       </div>
-                    )}
+                      <div className="studio-quick-grid">
+                        {(platform.id === "wechat" ? wechatArchetypes : viralArchetypes).map((a) => (
+                          <button
+                            key={a.id}
+                            type="button"
+                            disabled={genBusy}
+                            className={`studio-quick-card${s.archetype === a.id ? " is-on" : ""}`}
+                            title={a.bestFor}
+                            onClick={() => void runLocalGenerate({ archId: a.id })}
+                          >
+                            <img src={archetypePreviewSrc(a.id, platform.id)} alt={a.name} loading="lazy" />
+                            <span>{a.name}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
 
                     {genError && (
                       <div className="studio-err-box" role="alert">

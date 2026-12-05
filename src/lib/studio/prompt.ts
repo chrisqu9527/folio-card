@@ -208,8 +208,8 @@ function buildArtDirectorTypography(archetype: ArchetypeId | undefined, titleHin
     return `画面文字：不加或仅在干净负空间放一句 3 到 5 字电影海报级高对比短词，字面融入画面光影，严禁长句、严禁廉价发光描边和杂乱小字。`;
   }
 
-  if (archetype === "wx-shadow" || archetype === "wx-interact") {
-    return `艺术总监 3D 景深穿插排版：将「${titleHint}」排成超巨型粗体杂志主标题并置于核心主体背后，让主体的边缘自然遮挡文字局部 15%–25% 制造真实前后空间纵深；字面带有微妙的环境轮廓光反射与材质融合感，高对比清晰无错字，绝不生硬平贴。`;
+  if (archetype === "depth3d" || archetype === "wx-shadow" || archetype === "wx-interact") {
+    return `艺术总监 3D 景深穿插排版（核心要求）：将「${titleHint}」排成横贯画面中后景的超巨型极粗立体主标题，置于人物或核心主体的正后方，让人物头肩或主体边缘自然遮挡文字局部 15%–25%，形成真实强烈的前后 3D 空间层次与轮廓逆光晕染；字面融入画面光影与材质反射，极高对比、零错别字，绝不把字死板浮贴在画面最前面。`;
   }
 
   if (archetype === "wx-compare") {

@@ -102,6 +102,7 @@ function ShowcaseCover({
 }
 
 const ARCHETYPE_REAL_COVER: Record<string, { src: string; headline: string; subline?: string; variant: CoverOverlayStyle }> = {
+  depth3d: { src: "/showcase/before-after-pro.webp", headline: "", variant: "cinema" },
   closeup: { src: "/showcase/bili-doc.webp", headline: "治好了我的\n精神内耗", subline: "人物纪实", variant: "bili-doc" },
   spectacle: { src: "/showcase/bili-yueyanglou.webp", headline: "跌落谷底", variant: "cinema" },
   evidence: { src: "/showcase/bili-science.webp", headline: "管子里的水", subline: "为啥螺旋下流？", variant: "bili-science" },
