@@ -1843,28 +1843,17 @@ export function CoverStudio() {
                 <ArrowRight />
               </button>
             ) : step === 2 ? (
-              <div className="studio-row">
-                <button
-                  type="button"
-                  className="studio-btn"
-                  onClick={() => {
-                    setStep(3);
-                    window.scrollTo({ top: 0, behavior: "smooth" });
-                  }}
-                >
-                  <Copy />
-                  仅复制提示词
-                </button>
-                <button
-                  type="button"
-                  className="studio-btn studio-primary studio-btn-lg"
-                  disabled={!effectiveSubject || genBusy}
-                  onClick={launchDirectGenerate}
-                >
-                  <Sparkles />
-                  一键生成 2K 成品封面（免费）
-                </button>
-              </div>
+              <button
+                type="button"
+                className="studio-btn"
+                onClick={() => {
+                  setStep(3);
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+              >
+                <Copy />
+                仅复制提示词（去外部工具出图）
+              </button>
             ) : (
               <button className="studio-btn studio-primary" disabled={!!busy || !base} onClick={() => void run("export", exportCurrentCover)}>
                 <Download />
