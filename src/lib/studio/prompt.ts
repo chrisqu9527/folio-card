@@ -201,10 +201,28 @@ export interface DirectCoverPromptInput {
 function buildArtDirectorTypography(archetype: ArchetypeId | undefined, titleHint: string): string {
   const compactLen = [...titleHint.replace(/\s+/g, "")].length;
 
-  if (archetype === "wx-cinema") {
+  if (archetype === "wx-cinema" || archetype === "xhs-ccd") {
     return titleHint
-      ? `电影片名级极简排版：在画面最自然的暗部呼吸空间排入「${titleHint}」，字形克制精致、融入光影氛围，与视觉主体互不遮挡，道具表面绝不重复印字。`
-      : `零文字纯粹大片：画面中严禁出现任何中文、英文、数字、Logo或水印，100%依靠电影级构图、光影与视觉隐喻讲故事。`;
+      ? `电影片名级极简排版：在画面最自然的暗部或柔光呼吸空间排入「${titleHint}」，字形克制精致、融入胶片氛围，与视觉主体互不遮挡，道具表面绝不重复印字。`
+      : `零文字纯粹大片：画面中严禁出现任何中文、英文、数字、Logo或水印，100%依靠胶片氛围、光影与视觉主角抓停信息流。`;
+  }
+
+  if (archetype === "xhs-memo") {
+    return titleHint
+      ? `小红书备忘录划重点排版：在米白手账纸上以极具干货信任感的粗黑体排布「${titleHint}」，将最核心的 2–4 个关键词下方涂抹鲜亮荧光柠檬黄马克笔高光笔触，排版清爽有呼吸感，绝不杂乱、无错别字。`
+      : `小红书极简备忘录排版：在米白笔记纸上留出干净书写空间，配极简荧光黄重点标记与手绘线条小图标。`;
+  }
+
+  if (archetype === "xhs-3grid") {
+    return titleHint
+      ? `三格电影台词竖拼排版：三张等宽电影剧照紧密竖排，仅在画面中格或底格下方优雅排入一句白色电影字幕感短台词「${titleHint}」，克制深情，绝不在画面顶部堆花哨大字。`
+      : `三格电影剧照竖拼：三张等宽横幅剧照竖向拼合，保持统一胶片色调与故事连贯性，零杂乱贴字。`;
+  }
+
+  if (archetype === "dy-blackboard") {
+    return titleHint
+      ? `黑板粉笔手绘干货排版：在深墨绿黑板中上部以整洁有力的白色粉笔粗体写出「${titleHint}」，旁边配极简粉笔逻辑箭头与明黄/荧光橙圈画重点符号，底部 22% 保持干净留空避开平台文案，零错别字。`
+      : `黑板粉笔干货图解：在深墨绿黑板上用白色与明黄色粉笔手绘极简逻辑框架图，底部留空干净。`;
   }
 
   if (!titleHint) {
@@ -215,17 +233,25 @@ function buildArtDirectorTypography(archetype: ArchetypeId | undefined, titleHin
     return `悬念视觉排版：将谜底物体做成高饱和撞色剪影并呈现清晰纯白问号「?」，在画面最干净的呼吸留白区自然排入「${titleHint}」，文字与主体互不遮挡、零错字。`;
   }
 
-  if (archetype === "wx-compare") {
-    return `强对比视觉排版：左右画面形成清晰反差，在画面最干净的视觉落点以高对比粗黑体排入「${titleHint}」，核心词加大突出，整体构图舒展不拥挤、文字绝不被主体劈开或遮挡。`;
+  if (archetype === "wx-compare" || archetype === "dy-contrast" || archetype === "yt-split") {
+    return `强对比视觉排版：双世界画面形成清晰反差，在画面最干净的视觉落点以高对比粗黑体排入「${titleHint}」，核心词加大突出，整体构图舒展不拥挤、文字绝不被主体劈开或遮挡。`;
   }
 
-  if (archetype === "wx-collage") {
-    return `《经济学人》编辑杂志排版：在宣纸或胶片拼贴的干净留白区优雅排版「${titleHint}」，讲究主次大小节奏与纸纹融合感，可配极小朱砂红印章点缀，文字完整清晰、绝不与拼贴主体互相遮挡。`;
+  if (archetype === "wx-collage" || archetype === "bili-archive") {
+    return `《经济学人》编辑杂志排版：在宣纸或胶片档案的干净留白区优雅排版「${titleHint}」，讲究主次大小节奏与纸纹融合感，可配极小朱砂红印章或几何红线点缀，文字完整清晰、绝不与主体互相遮挡。`;
   }
 
-  // 3D 景深 / 暗黑影棚 / 破次元互动：仅当文字极短（≤4字或单个短英文词）时才做“主体轻度遮挡背后巨字”；
+  // 3D 景深 / 暗黑影棚 / 破次元互动 / 抖音口播3D / B站科技3D / YouTube IMAX 3D：
+  // 仅当文字极短（≤4字或单个短英文词）时才做“主体轻度遮挡背后巨字”；
   // 5字以上词组自动切换为“黄金三分不对称光影大片”，彻底杜绝主体把中文词组活生生劈成两半！
-  if (archetype === "depth3d" || archetype === "wx-shadow" || archetype === "wx-interact") {
+  if (
+    archetype === "depth3d" ||
+    archetype === "wx-shadow" ||
+    archetype === "wx-interact" ||
+    archetype === "dy-portrait3d" ||
+    archetype === "bili-tech3d" ||
+    archetype === "yt-depth3d"
+  ) {
     const isUltraShort = compactLen <= 4 || /^[A-Za-z0-9._-]{2,8}$/.test(titleHint);
     if (isUltraShort) {
       return `电影海报 3D 景深排版：将极简主标题「${titleHint}」排成极具视觉张力的巨型立体字置于核心主体后方，允许主体边缘非常克制地轻触文字一角制造前后空间纵深，但必须保证每个字 100% 完整一眼可读；严禁在道具表面重复印制文字。`;

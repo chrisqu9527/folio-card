@@ -4,6 +4,19 @@
  * 绝不向生图模型泄漏统计数字、频道名或截断符号。
  */
 import type { FontId, Palette, TemplateId } from "./model.ts";
+import {
+  biliArchetypes,
+  douyinArchetypes,
+  xhsArchetypes,
+  ytArchetypes,
+  type BiliArchetypeId,
+  type DouyinArchetypeId,
+  type XhsArchetypeId,
+  type YtArchetypeId,
+} from "./platform-archetypes.ts";
+
+export { biliArchetypes, douyinArchetypes, xhsArchetypes, ytArchetypes };
+export type { BiliArchetypeId, DouyinArchetypeId, XhsArchetypeId, YtArchetypeId };
 
 export type VideoArchetypeId = "depth3d" | "closeup" | "spectacle" | "split50" | "evidence" | "typography";
 export type WechatArchetypeId =
@@ -15,7 +28,13 @@ export type WechatArchetypeId =
   | "wx-collage"
   | "wx-interact"
   | "wx-polaroid";
-export type ArchetypeId = VideoArchetypeId | WechatArchetypeId;
+export type ArchetypeId =
+  | VideoArchetypeId
+  | WechatArchetypeId
+  | XhsArchetypeId
+  | DouyinArchetypeId
+  | BiliArchetypeId
+  | YtArchetypeId;
 
 export interface ViralArchetype {
   id: ArchetypeId;
@@ -423,8 +442,34 @@ export const wechatArchetypes: ViralArchetype[] = [
   },
 ];
 
-export const allArchetypes: ViralArchetype[] = [...viralArchetypes, ...wechatArchetypes];
+export const allArchetypes: ViralArchetype[] = [
+  ...wechatArchetypes,
+  ...xhsArchetypes,
+  ...douyinArchetypes,
+  ...biliArchetypes,
+  ...ytArchetypes,
+  ...viralArchetypes,
+];
+
+/** 按平台返回完全独立的专属爆款流派库，绝不把不同平台的封面套路混在一起。 */
+export function archetypesForPlatform(platformId: string): ViralArchetype[] {
+  switch (platformId) {
+    case "wechat":
+      return wechatArchetypes;
+    case "xhs":
+      return xhsArchetypes;
+    case "douyin":
+    case "channels":
+      return douyinArchetypes;
+    case "bili":
+      return biliArchetypes;
+    case "youtube":
+      return ytArchetypes;
+    default:
+      return biliArchetypes;
+  }
+}
 
 export function archetypeById(id: ArchetypeId): ViralArchetype {
-  return allArchetypes.find((a) => a.id === id) ?? viralArchetypes[0];
+  return allArchetypes.find((a) => a.id === id) ?? biliArchetypes[0];
 }

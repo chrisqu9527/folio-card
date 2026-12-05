@@ -28,7 +28,7 @@ import { loadLocalAsset, saveLocalAsset } from "@/lib/studio/local-cache";
 import { defaultContent, templateList, palettes } from "@/lib/studio/defaults";
 import { fontList } from "@/lib/studio/fonts";
 import { platformList, platformOf, scenes } from "@/lib/studio/sizes";
-import { archetypeById, viralArchetypes, wechatArchetypes, type ArchetypeId } from "@/lib/studio/archetypes";
+import { archetypeById, archetypesForPlatform, type ArchetypeId } from "@/lib/studio/archetypes";
 import { auditCover, type CoverAudit } from "@/lib/studio/audit";
 import { guidedExamples } from "@/lib/studio/cases";
 import { buildBasePrompt, buildDirectCoverPrompt, styleOptions } from "@/lib/studio/prompt";
@@ -114,9 +114,10 @@ const WIZARD_STEPS = [
   { id: 3, label: "3 · 出大片与下载" },
 ] as const;
 
-/** 每个构图原型对应的「按真爆款版式重做、人物全换掉」的 2K 原创示范图（替代抽象几何线框，一眼看懂成品感）。 */
+/** 每个平台专属流派对应的 2K 原创示范图（全部按平台原生比例与爆款基因一一对应，绝不混用）。 */
 function archetypePreviewSrc(archId: ArchetypeId, platformId: string): string {
   switch (archId) {
+    // 微信公众号 8 套（2.35:1）
     case "wx-cinema":
       return "/showcase/wechat-cinema.webp";
     case "wx-editorial":
@@ -133,6 +134,51 @@ function archetypePreviewSrc(archId: ArchetypeId, platformId: string): string {
       return "/showcase/wechat-interact.webp";
     case "wx-polaroid":
       return "/showcase/wechat-polaroid.webp";
+    // 小红书 5 套（原生 3:4 竖图）
+    case "xhs-magazine":
+      return "/showcase/xhs-ai-24m.webp";
+    case "xhs-memo":
+      return "/showcase/xhs-memo.webp";
+    case "xhs-3grid":
+      return "/showcase/xhs-3grid.webp";
+    case "xhs-guide":
+      return "/showcase/xhs-guide.webp";
+    case "xhs-ccd":
+      return "/showcase/xhs-ccd.webp";
+    // 抖音 / 视频号 5 套（原生 3:4 竖图）
+    case "dy-darkhook":
+      return "/showcase/douyin-effort.webp";
+    case "dy-portrait3d":
+      return "/showcase/dy-portrait3d.webp";
+    case "dy-contrast":
+      return "/showcase/dy-contrast.webp";
+    case "dy-blackboard":
+      return "/showcase/dy-blackboard.webp";
+    case "dy-story":
+      return "/showcase/bili-doc.webp";
+    // B站 5 大分区（16:9）
+    case "bili-epic":
+      return "/showcase/bili-yueyanglou.webp";
+    case "bili-tech3d":
+      return "/showcase/bili-tech.webp";
+    case "bili-science":
+      return "/showcase/bili-science.webp";
+    case "bili-doc":
+      return "/showcase/bili-doc.webp";
+    case "bili-archive":
+      return "/showcase/bili-politics.webp";
+    // YouTube 5 大 Outlier（16:9）
+    case "yt-face":
+      return "/showcase/bili-doc.webp";
+    case "yt-evidence":
+      return "/showcase/yt-evidence.webp";
+    case "yt-depth3d":
+      return "/showcase/before-after-pro.webp";
+    case "yt-split":
+      return "/showcase/bili-politics.webp";
+    case "yt-minimal":
+      return "/showcase/bili-tech.webp";
+    // 兼容历史旧原型 ID
     case "depth3d":
       return "/showcase/before-after-pro.webp";
     case "closeup":
@@ -1101,20 +1147,25 @@ export function CoverStudio() {
                       className={platform.id === p.id ? "is-on" : ""}
                       onClick={() => {
                         if (platform.id !== p.id) {
-                          s.setScene(p.scenes[0]);
+                          const nextScene = p.scenes[0];
+                          s.setScene(nextScene);
                           const firstNo = p.recommended.libraryNos.find((no) => !!entryByNo(no)) ?? null;
                           if (firstNo) s.setLibraryNo(firstNo);
-                          if (p.id === "wechat" && !s.archetype.startsWith("wx-")) {
-                            const nextArch = s.onCamera === true ? "wx-interact" : "wx-editorial";
-                            selectArchetype(nextArch);
-                            if (s.videoTitle.trim()) {
-                              const nextText = suggestCoverTexts(s.videoTitle.trim(), nextArch, s.subject)[0];
-                              if (nextText) s.setContent({ title: nextText });
-                            }
-                          } else if (p.id !== "wechat" && s.archetype.startsWith("wx-")) {
-                            selectArchetype("closeup");
-                            if (s.videoTitle.trim()) {
-                              const nextText = suggestCoverTexts(s.videoTitle.trim(), "closeup", s.subject)[0];
+                          // 切换平台时自动切入该平台的专属流派，绝不把旧平台流派串带过去
+                          const nextPlans = suggestPlans({
+                            title: s.videoTitle,
+                            subject: s.subject,
+                            domain: domainId,
+                            scene: nextScene,
+                            onCamera: s.onCamera,
+                          });
+                          const firstArch = nextPlans[0]?.archetype ?? archetypesForPlatform(p.id)[0]?.id;
+                          if (firstArch) {
+                            selectArchetype(firstArch);
+                            if (firstArch === "wx-cinema" || firstArch === "xhs-ccd") {
+                              s.setContent({ title: "" });
+                            } else if (s.videoTitle.trim()) {
+                              const nextText = suggestCoverTexts(s.videoTitle.trim(), firstArch, s.subject)[0];
                               if (nextText) s.setContent({ title: nextText });
                             }
                           }
@@ -1342,17 +1393,17 @@ export function CoverStudio() {
                     })}
                   </div>
 
-                  {/* 更多流派直接摊开成高清视觉画廊（不再藏在不起眼的折叠条里！） */}
+                  {/* 更多流派直接摊开成高清视觉画廊（严格只显示当前平台的专属流派库！） */}
                   {(() => {
-                    const allList = platform.id === "wechat" ? wechatArchetypes : viralArchetypes;
+                    const allList = archetypesForPlatform(platform.id);
                     const recommendedIds = new Set(plans.map((p) => p.archetype));
                     const moreList = allList.filter((a) => !recommendedIds.has(a.id));
                     if (!moreList.length) return null;
                     return (
                       <div className="studio-more-sec">
                         <div className="studio-more-head">
-                          <strong>更多「{platform.name}」爆款流派（共 {moreList.length} 套，点卡片直接切换）</strong>
-                          <span>全部支持 2K 直出与 3D 景深 / 光影共生</span>
+                          <strong>更多「{platform.name}」专属爆款流派（共 {moreList.length} 套，点卡片直接切换）</strong>
+                          <span>全部基于「{platform.name}」真实高播/高赞封面基因定制</span>
                         </div>
                         <div className="studio-more-grid" role="radiogroup" aria-label={`更多 ${platform.name} 爆款流派`}>
                           {moreList.map((a) => {
@@ -1366,7 +1417,7 @@ export function CoverStudio() {
                                 className={`studio-more-card${active ? " is-on" : ""}`}
                                 onClick={() => {
                                   selectArchetype(a.id);
-                                  if (a.id === "wx-cinema") {
+                                  if (a.id === "wx-cinema" || a.id === "xhs-ccd") {
                                     s.setContent({ title: "" });
                                   } else if (s.videoTitle.trim()) {
                                     const nextText = suggestCoverTexts(s.videoTitle.trim(), a.id, s.subject)[0];
@@ -1603,16 +1654,16 @@ export function CoverStudio() {
                       </label>
                     </div>
 
-                    {/* 原地换个流派再抽一张：全量带图流派快选（公众号 8 套全展示、其他平台 6 套全展示，含 3D 景深主体遮字！） */}
+                    {/* 原地换个流派再抽一张：全量展示当前平台专属爆款流派 */}
                     <div className="studio-quick-switch">
                       <div className="studio-quick-head">
                         <span>
-                          换个视觉流派原地再抽一版（共 {platform.id === "wechat" ? wechatArchetypes.length : viralArchetypes.length} 套）
+                          换套「{platform.name}」专属流派原地再抽（共 {archetypesForPlatform(platform.id).length} 套）
                         </span>
                         <small>点哪张图直接原地出同款对比</small>
                       </div>
                       <div className="studio-quick-grid">
-                        {(platform.id === "wechat" ? wechatArchetypes : viralArchetypes).map((a) => (
+                        {archetypesForPlatform(platform.id).map((a) => (
                           <button
                             key={a.id}
                             type="button"

@@ -63,13 +63,25 @@ describe("suggestPlans", () => {
   it("gives 3 plans with cover texts", () => {
     const plans = suggestPlans({ title: "范仲淹被贬后写下《岳阳楼记》", domain: "history", scene: "bili", onCamera: false });
     assert.equal(plans.length, 3);
-    assert.equal(plans[0].archetype, "spectacle");
+    assert.equal(plans[0].archetype, "bili-epic");
     assert.ok(plans.every((p) => p.coverTexts.length > 0));
   });
   it("puts the face close-up first for people who show their face", () => {
     const plans = suggestPlans({ title: "黑洞里面到底有什么", domain: "science", scene: "bili", onCamera: true });
-    assert.equal(plans[0].archetype, "closeup");
+    assert.equal(plans[0].archetype, "bili-doc");
     assert.equal(plans[0].needsFace, true);
+  });
+  it("routes each platform to its own exclusive archetype set", () => {
+    const xhs = suggestPlans({ title: "普通人用 AI 的 24 个月窗口期", domain: "tech", scene: "xhs", onCamera: false });
+    const dy = suggestPlans({ title: "普通人用 AI 的 24 个月窗口期", domain: "tech", scene: "douyin34", onCamera: false });
+    const bili = suggestPlans({ title: "普通人用 AI 的 24 个月窗口期", domain: "tech", scene: "bili", onCamera: false });
+    const yt = suggestPlans({ title: "普通人用 AI 的 24 个月窗口期", domain: "tech", scene: "youtube", onCamera: false });
+    const wx = suggestPlans({ title: "普通人用 AI 的 24 个月窗口期", domain: "tech", scene: "wechat", onCamera: false });
+    assert.ok(xhs.every((p) => p.archetype.startsWith("xhs-")));
+    assert.ok(dy.every((p) => p.archetype.startsWith("dy-")));
+    assert.ok(bili.every((p) => p.archetype.startsWith("bili-")));
+    assert.ok(yt.every((p) => p.archetype.startsWith("yt-")));
+    assert.ok(wx.every((p) => p.archetype.startsWith("wx-")));
   });
   it("moves the face close-up back for people who don't show their face", () => {
     const plans = suggestPlans({ title: "美国大选结果", domain: "politics", scene: "bili", onCamera: false });
