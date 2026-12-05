@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { brand } from "@/lib/brand";
 import { useStudio, presetFromJson, presetToJson } from "@/lib/studio/store";
+import { loadLocalAsset, saveLocalAsset } from "@/lib/studio/local-cache";
 import { defaultContent, templateList, palettes } from "@/lib/studio/defaults";
 import { fontList } from "@/lib/studio/fonts";
 import { platformList, platformOf, scenes } from "@/lib/studio/sizes";
@@ -368,6 +369,7 @@ export function CoverStudio() {
       // 自动铺到左侧画布并进入第 4 步体检导出
       const img = await loadImage(src);
       setBase({ img, tone: imageTone(img), name: "AI 生成底图" });
+      void saveLocalAsset("base", { src, name: "AI 生成底图" });
       setTransforms({});
     } catch (e) {
       setGenError((e as Error).message || "生图请求失败，请检查地址、CORS 或 Key");
@@ -444,14 +446,40 @@ export function CoverStudio() {
   async function onBaseFile(file: File | undefined | null) {
     if (!file || !file.type.startsWith("image/")) return;
     try {
-      const img = await loadImage(await readFile(file));
-      setBase({ img, tone: imageTone(img), name: file.name || "粘贴的图片" });
+      const src = await readFile(file);
+      const img = await loadImage(src);
+      const name = file.name || "粘贴的图片";
+      setBase({ img, tone: imageTone(img), name });
+      void saveLocalAsset("base", { src, name });
       setTransforms({});
       setError(null);
     } catch (e) {
       setError((e as Error).message);
     }
   }
+
+  // 页面加载时静默恢复当前浏览器的本地暂存底图与角色参考图，防止误刷新丢失。
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      const cachedBase = await loadLocalAsset("base");
+      if (alive && cachedBase?.src) {
+        try {
+          const img = await loadImage(cachedBase.src);
+          if (alive) setBase({ img, tone: imageTone(img), name: cachedBase.name });
+        } catch {
+          void saveLocalAsset("base", null);
+        }
+      }
+      const cachedChar = await loadLocalAsset("charRef");
+      if (alive && cachedChar?.src) {
+        setCharRef(cachedChar);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
@@ -475,7 +503,9 @@ export function CoverStudio() {
   async function onCharRefFile(file: File | undefined) {
     if (!file || !file.type.startsWith("image/")) return;
     const src = await readFile(file);
-    setCharRef({ src, name: file.name || "角色参考图" });
+    const next = { src, name: file.name || "角色参考图" };
+    setCharRef(next);
+    void saveLocalAsset("charRef", next);
     s.setHasCharRef(true);
   }
 
@@ -1020,7 +1050,14 @@ export function CoverStudio() {
                     <div className="studio-asset-foot">
                       <strong>封面底图</strong>
                       {base ? (
-                        <button type="button" className="studio-asset-clear" onClick={() => setBase(null)}>
+                        <button
+                          type="button"
+                          className="studio-asset-clear"
+                          onClick={() => {
+                            setBase(null);
+                            void saveLocalAsset("base", null);
+                          }}
+                        >
                           移除
                         </button>
                       ) : (
@@ -1064,6 +1101,7 @@ export function CoverStudio() {
                           className="studio-asset-clear"
                           onClick={() => {
                             setCharRef(null);
+                            void saveLocalAsset("charRef", null);
                             s.setHasCharRef(false);
                           }}
                         >
@@ -1226,7 +1264,13 @@ export function CoverStudio() {
                       <Pipette />
                       提取底图主色
                     </button>
-                    <button className="studio-btn" onClick={() => setBase(null)}>
+                    <button
+                      className="studio-btn"
+                      onClick={() => {
+                        setBase(null);
+                        void saveLocalAsset("base", null);
+                      }}
+                    >
                       <Trash2 />
                       移除底图
                     </button>
@@ -1269,6 +1313,7 @@ export function CoverStudio() {
                     {busy === "bundle" ? "正在重排打包…" : `一键导出 ${platform.name} 全尺寸（${platform.scenes.map((id) => scenes[id].sizeLabel).join(" + ")} ZIP）`}
                   </button>
                 )}
+                <p className="studio-note">本站不保存图片，做好请及时下载。</p>
               </div>
 
               <details className="studio-fold" open>
