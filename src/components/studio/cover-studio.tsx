@@ -1640,12 +1640,16 @@ export function CoverStudio() {
                     </label>
                     <div className="studio-row">
                       <button
-                        className={`studio-btn ${base ? "" : "studio-primary"}`}
+                        className="studio-btn studio-primary"
                         disabled={genBusy}
                         onClick={() => void runLocalGenerate()}
                       >
                         {genBusy ? <RefreshCw className="is-spin" /> : <Sparkles />}
-                        {genBusy ? `创作中…（${genSec}s）` : base ? "再抽一版（免费对比）" : "一键生成 2K 封面"}
+                        {genBusy
+                          ? `正在用「${activeArchetype.name}」创作…（${genSec}s）`
+                          : base
+                            ? `确认用「${activeArchetype.name}」生成一版（免费）`
+                            : `确认用「${activeArchetype.name}」一键生成（免费）`}
                       </button>
                       <label className="studio-btn studio-file">
                         <ImagePlus />
@@ -1654,13 +1658,13 @@ export function CoverStudio() {
                       </label>
                     </div>
 
-                    {/* 原地换个流派再抽一张：全量展示当前平台专属爆款流派 */}
+                    {/* 切换当前平台专属爆款流派：点击仅选中预览，绝不误触生图，确认后点上方按钮再出图 */}
                     <div className="studio-quick-switch">
                       <div className="studio-quick-head">
                         <span>
-                          换套「{platform.name}」专属流派原地再抽（共 {archetypesForPlatform(platform.id).length} 套）
+                          切换「{platform.name}」专属流派（共 {archetypesForPlatform(platform.id).length} 套）
                         </span>
-                        <small>点哪张图直接原地出同款对比</small>
+                        <small>点卡片先选中，确认后点上方按钮再生成</small>
                       </div>
                       <div className="studio-quick-grid">
                         {archetypesForPlatform(platform.id).map((a) => (
@@ -1670,7 +1674,7 @@ export function CoverStudio() {
                             disabled={genBusy}
                             className={`studio-quick-card${s.archetype === a.id ? " is-on" : ""}`}
                             title={a.bestFor}
-                            onClick={() => void runLocalGenerate({ archId: a.id })}
+                            onClick={() => selectArchetype(a.id)}
                           >
                             <img
                               src={archetypePreviewSrc(a.id, platform.id)}

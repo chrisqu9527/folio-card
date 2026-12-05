@@ -4599,7 +4599,7 @@
   max-height: 240px;
 }
 .studio-quick-card img {
-  max-height: 150px;
+  max-height: 220px;
 }
 @media (max-width: 780px) {
   .studio-gallery-grid.is-orient-portrait {
