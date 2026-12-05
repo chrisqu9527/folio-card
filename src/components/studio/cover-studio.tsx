@@ -357,10 +357,6 @@ export function CoverStudio() {
   }
 
   async function runLocalGenerate() {
-    if (!apiBase.trim()) {
-      setGenError("暂未开启云端直出，请复制上方提示词生成后拖入底图，或在下方「自定义生图接口」填入自己的 Key。");
-      return;
-    }
     setGenBusy(true);
     setGenError(null);
     try {
@@ -376,7 +372,8 @@ export function CoverStudio() {
       };
       // 如果用户在第 3 步上传了角色参考图，一并透传走图生图锁脸
       if (charRef?.src) payload.reference_image = charRef.src;
-      const res = await fetch(`${apiBase.trim().replace(/\/+$/, "")}/images/generations`, {
+      const endpoint = apiBase.trim() || "http://127.0.0.1:8788/v1";
+      const res = await fetch(`${endpoint.replace(/\/+$/, "")}/images/generations`, {
         method: "POST",
         headers,
         body: JSON.stringify(payload),
@@ -393,7 +390,7 @@ export function CoverStudio() {
       void saveLocalAsset("base", { src, name: "AI 生成底图" });
       setTransforms({});
     } catch {
-      setGenError("当前为免费体验版，暂未开启云端直出；请复制上方提示词生图后拖入，或在下方「自定义生图接口」填入自己的 Key。");
+      setGenError("当前为免费体验版，站内一键直出正在灰度开放中；请先复制上方提示词生成底图后，直接拖入或粘贴进来。");
     } finally {
       setGenBusy(false);
     }
@@ -1228,26 +1225,6 @@ export function CoverStudio() {
                 {genError && <p className="studio-note is-warn">{genError}</p>}
                 {genUrl && <p className="studio-note">封面底图已铺入左侧画布，点「下一步」即可微调和下载。</p>}
               </div>
-
-              <details className="studio-fold">
-                <summary>自定义生图接口（可选）</summary>
-                <div className="studio-fold-body">
-                  <label className="studio-field">
-                    接口地址
-                    <input value={apiBase} onChange={(e) => saveLocalApi({ apiBase: e.target.value })} placeholder="https://api.openai.com/v1" />
-                  </label>
-                  <div className="studio-row">
-                    <label className="studio-field">
-                      API Key（仅存本地）
-                      <input type="password" value={apiKey} placeholder="sk-..." onChange={(e) => saveLocalApi({ apiKey: e.target.value })} />
-                    </label>
-                    <label className="studio-field studio-narrow">
-                      模型
-                      <input value={apiModel} onChange={(e) => saveLocalApi({ apiModel: e.target.value })} />
-                    </label>
-                  </div>
-                </div>
-              </details>
             </div>
           )}
 
