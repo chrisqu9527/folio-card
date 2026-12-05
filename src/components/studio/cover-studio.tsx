@@ -27,7 +27,7 @@ import { archetypeById, viralArchetypes, wechatArchetypes, type ArchetypeId } fr
 import { auditCover, type CoverAudit } from "@/lib/studio/audit";
 import { buildBasePrompt, buildDirectCoverPrompt, styleOptions } from "@/lib/studio/prompt";
 import { buildLibraryPrompt } from "@/lib/studio/library";
-import { buildCoverTextAsk, domainById, domains, guessDomain, suggestCoverTexts, suggestPlans, type DomainId } from "@/lib/studio/suggest";
+import { domainById, domains, guessDomain, suggestCoverTexts, suggestPlans, type DomainId } from "@/lib/studio/suggest";
 import { dominantColor, imageTone, renderCover, type BaseTransform } from "@/lib/studio/render";
 import { download, ensureFonts, exportBatch, exportCover, exportPlatformBundle, layoutWithCanvas } from "@/lib/studio/export";
 import { LibraryPicker, entryByNo, libraryImages, picksFor } from "@/components/studio/library-picker";
@@ -207,11 +207,6 @@ export function CoverStudio() {
     () => suggestPlans({ title: s.videoTitle, subject: s.subject, domain: domainId, scene: spec.id, onCamera: s.onCamera }),
     [s.videoTitle, s.subject, domainId, spec.id, s.onCamera],
   );
-  const coverTextAsk = useMemo(
-    () => buildCoverTextAsk(s.videoTitle, s.archetype, platform.name, domainMeta.label),
-    [s.videoTitle, s.archetype, platform.name, domainMeta.label],
-  );
-  const askCopy = useCopy();
   /** 出图用的画面描述：写了“一句话”就用它，没写就用视频标题。 */
   const effectiveSubject = s.subject.trim() || s.videoTitle.trim();
 
@@ -849,9 +844,9 @@ export function CoverStudio() {
                             <small>{p.reason}</small>
                           </div>
                         </button>
-                        <div className="studio-plan-texts" role="group" aria-label={`方案 ${i + 1} 的封面字`}>
-                          {p.coverTexts.length ? (
-                            p.coverTexts.map((t) => (
+                        {p.coverTexts.length > 0 && (
+                          <div className="studio-plan-texts" role="group" aria-label={`方案 ${i + 1} 的封面字`}>
+                            {p.coverTexts.map((t) => (
                               <button
                                 key={t}
                                 className={s.archetype === p.archetype && s.content.title === t ? "is-on" : ""}
@@ -859,11 +854,9 @@ export function CoverStudio() {
                               >
                                 {t}
                               </button>
-                            ))
-                          ) : (
-                            <span className="studio-plan-empty">标题里没提炼出合适的短句，可以用下面的「让 AI 帮你想」</span>
-                          )}
-                        </div>
+                            ))}
+                          </div>
+                        )}
                       </article>
                     ))}
                   </div>
@@ -880,16 +873,6 @@ export function CoverStudio() {
                 <textarea rows={2} value={s.content.title} maxLength={40} placeholder="点上面的封面字，或自己写" onChange={(e) => s.setContent({ title: e.target.value })} />
                 <small>手动换行直接按回车。别把整句标题搬上来，和标题互补、留悬念最好。</small>
               </label>
-
-              <div className="studio-ask">
-                <p className="studio-note">
-                  <strong>想要更多封面字？</strong>复制下面这段话发给豆包、DeepSeek 或 Kimi，让它帮你想 10 条（免费）。
-                </p>
-                <button className="studio-btn" disabled={!s.videoTitle.trim()} onClick={() => void askCopy.copy(coverTextAsk)}>
-                  {askCopy.copied ? <Check /> : <Copy />}
-                  {askCopy.copied ? "已复制，去发给 AI" : "复制「帮我想封面字」"}
-                </button>
-              </div>
 
               <details className="studio-fold">
                 <summary>{platform.id === "wechat" ? "看公众号 3 大实证流派与全部构图" : "看全部 5 种构图"}</summary>
