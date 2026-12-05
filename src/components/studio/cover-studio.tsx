@@ -1233,7 +1233,7 @@ export function CoverStudio() {
                           {titleCharLen} / 建议 ≤{maxTitleChars} 字
                         </em>
                       </span>
-                      <textarea rows={2} value={s.content.title} maxLength={40} placeholder="点上面推荐短字，或自己写 4–10 字爆款金句" onChange={(e) => s.setContent({ title: e.target.value })} />
+                      <textarea rows={2} value={s.content.title} maxLength={40} placeholder="支持任意中文大字或中英混排（如：24个月 / 算力革命），留空即 0 字纯大片" onChange={(e) => s.setContent({ title: e.target.value })} />
                     </label>
                   </div>
 
@@ -1336,6 +1336,18 @@ export function CoverStudio() {
                       <strong>方式一 · 一键直出 2K 大片</strong>
                       <span className="studio-choice-badge">内测免费</span>
                     </div>
+                    <label className="studio-field">
+                      <span className="studio-field-head">
+                        <span>封面大字（支持中文 / 英文自由改，留空即 0 字纯大片）</span>
+                        <em>{titleCharLen} 字</em>
+                      </span>
+                      <input
+                        value={s.content.title}
+                        maxLength={40}
+                        placeholder="输入想印在封面上的中文或英文大字"
+                        onChange={(e) => s.setContent({ title: e.target.value })}
+                      />
+                    </label>
                     <div className="studio-row">
                       <button
                         className={`studio-btn ${base ? "" : "studio-primary"}`}

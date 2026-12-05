@@ -256,14 +256,25 @@ export function suggestCoverTexts(title: string, archetype: ArchetypeId, subject
     return out;
   }
   if (archetype === "wx-shadow") {
+    // 暗黑影棚背后巨字：中文爆款短语优先（绝不再只蹦出孤零零几个英文字母），英文产品词仅作备选补充
     const out: string[] = [];
-    const prod = clean.match(/[A-Za-z][A-Za-z0-9._-]*(?:\s+[A-Za-z0-9._-]+){0,2}/);
-    if (prod && prod[0].trim().length >= 2) out.push(prod[0].trim());
+    for (const p of numberPhrases(clean)) {
+      if (charLen(p) >= 2 && charLen(p) <= 10 && !out.includes(p)) out.push(p);
+      if (out.length === 2) break;
+    }
     const parts = clauses(clean.replace(/[《》]/g, ""));
     for (const c of parts) {
-      if (charLen(c) >= 2 && charLen(c) <= 8 && !out.includes(c)) out.push(c);
-      if (out.length === 3) break;
+      if (charLen(c) >= 3 && charLen(c) <= 10 && !out.includes(c)) out.push(c);
+      else {
+        for (const seg of softSegments(c)) {
+          if (charLen(seg) >= 3 && charLen(seg) <= 10 && !out.includes(seg)) out.push(seg);
+          if (out.length >= 2) break;
+        }
+      }
+      if (out.length >= 2) break;
     }
+    const prod = clean.match(/[A-Za-z][A-Za-z0-9._-]*(?:\s+[A-Za-z0-9._-]+){0,2}/);
+    if (prod && prod[0].trim().length >= 3 && !out.includes(prod[0].trim())) out.push(prod[0].trim());
     if (out.length === 0) out.push([...clean].slice(0, 8).join(""));
     return out.slice(0, 3);
   }
