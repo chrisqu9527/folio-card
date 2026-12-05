@@ -1750,6 +1750,24 @@
   grid-template-columns: minmax(0, 1fr) minmax(440px, 560px);
   min-height: 0;
 }
+/* 第 1 步聚焦居中填表：全部填好后再展示左侧大致排版，避免半成品画面造成困惑 */
+.studio-workspace.is-intake {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  align-content: start;
+  padding: 20px 16px 36px;
+}
+.studio-workspace.is-intake .studio-preview-col {
+  display: none;
+}
+.studio-workspace.is-intake .studio-wizard-col {
+  width: 100%;
+  max-width: 680px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 16px;
+  max-height: none;
+  overflow: visible;
+}
 .studio-preview-col {
   padding: 18px 24px 32px;
   display: grid;

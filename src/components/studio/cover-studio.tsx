@@ -566,8 +566,8 @@ export function CoverStudio() {
         </nav>
       </header>
 
-      {/* 单屏工作台：左实时画布 + 200px 红绿灯体检，右 4 步线性向导 */}
-      <div className="studio-workspace">
+      {/* 第 1 步聚焦居中填表（不露未成形画布）；第 2~4 步展开左实时画布 + 右向导双栏 */}
+      <div className={`studio-workspace${step === 1 ? " is-intake" : ""}`}>
         <section className="studio-preview-col" aria-label="实时封面预览与 200px 红绿灯体检">
           <div className="studio-stage-bar">
             <div className="studio-size-pills" role="group" aria-label="快速切换当前平台尺寸">
@@ -672,7 +672,7 @@ export function CoverStudio() {
           {step === 1 && (
             <div className="studio-step-card">
               <h2>{platform.id === "wechat" ? "第 1 步 · 文章叫什么，发到哪？" : "第 1 步 · 视频叫什么，发到哪？"}</h2>
-              <p className="studio-note">填好这几项，左侧画布会实时预览，下一步直接给你 3 套专属封面方案。</p>
+              <p className="studio-note">先填好这几项，点底部「查看 3 套封面排版方案」后，再为你展示对应的大致排版与 200px 体检。</p>
 
               <label className="studio-field">
                 <span className="studio-field-head">
@@ -696,7 +696,7 @@ export function CoverStudio() {
                     s.setContent({ title: suggested || fallback });
                   }}
                 />
-                <small>填你的完整标题，左侧画布会自动提炼并实时预览，第 2 步可随时切换或手改。</small>
+                <small>填你的完整标题，下一步会自动帮你提炼封面短字并展示大致排版，随时可换或手改。</small>
               </label>
 
               <div className="studio-field">
@@ -1402,8 +1402,24 @@ export function CoverStudio() {
             </button>
             <span className="studio-step-indicator">{step} / 4</span>
             {step < 4 ? (
-              <button className="studio-btn studio-primary" onClick={() => setStep((step + 1) as StepId)}>
-                下一步
+              <button
+                className="studio-btn studio-primary"
+                onClick={() => {
+                  if (step === 1 && s.videoTitle.trim()) {
+                    const topPlan = plans[0];
+                    if (topPlan) {
+                      selectArchetype(topPlan.archetype);
+                      if (topPlan.coverTexts[0]) s.setContent({ title: topPlan.coverTexts[0] });
+                    }
+                    // 若用户未手动填写栏目，自动与所选领域对齐，避免残留不相关的旧标签
+                    if (!s.content.tag.trim() || domains.some((d) => d.label === s.content.tag.trim())) {
+                      s.setContent({ tag: domainMeta.label });
+                    }
+                  }
+                  setStep((step + 1) as StepId);
+                }}
+              >
+                {step === 1 ? "查看 3 套封面排版方案" : "下一步"}
                 <ArrowRight />
               </button>
             ) : (
