@@ -1237,6 +1237,32 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 18px;
 }
+.vh-gallery.vh-gallery-wide {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.vh-gallery.vh-gallery-wide .vh-case-media {
+  aspect-ratio: 2.35 / 1;
+}
+.vh-gallery.vh-gallery-portrait {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.vh-gallery.vh-gallery-portrait .vh-case-media {
+  aspect-ratio: 3 / 4;
+}
+@media (max-width: 980px) {
+  .vh-gallery.vh-gallery-portrait {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 720px) {
+  .vh-gallery.vh-gallery-wide {
+    grid-template-columns: 1fr;
+  }
+  .vh-gallery.vh-gallery-portrait {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
 .vh-case {
   border-radius: 15px;
   overflow: hidden;

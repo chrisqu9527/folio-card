@@ -3,6 +3,7 @@ import { ArrowRight, ArrowUpRight, Layers, Play, Sparkles, Wand2, ScanEye, Layou
 import { brand } from "@/lib/brand";
 import { archetypeById, viralArchetypes, type ArchetypeId } from "@/lib/studio/archetypes";
 import { guidedExamples, viralCases, type GuidedExample } from "@/lib/studio/cases";
+import type { SceneId } from "@/lib/studio/model";
 import { useStudio } from "@/lib/studio/store";
 import { ArchetypeDiagram } from "@/components/studio/archetype-diagram";
 
@@ -231,13 +232,26 @@ const REAL_SHOWCASE_WALL: {
 ];
 
 export function ViralCoverHome() {
-  const [platformFilter, setPlatformFilter] = useState<"all" | "B站" | "YouTube">("all");
+  const [platformFilter, setPlatformFilter] = useState<"video" | "YouTube" | "B站" | "公众号" | "小红书">("video");
   const [filter, setFilter] = useState<"all" | ArchetypeId>("all");
   const s = useStudio();
 
-  const shownCases = viralCases.filter(
-    (c) => (platformFilter === "all" || c.platform === platformFilter) && (filter === "all" || c.archetype === filter),
-  );
+  const isVideoTab = platformFilter === "video" || platformFilter === "YouTube" || platformFilter === "B站";
+  const shownCases = viralCases.filter((c) => {
+    const matchPlatform =
+      platformFilter === "video"
+        ? c.platform === "YouTube" || c.platform === "B站"
+        : c.platform === platformFilter;
+    const matchArchetype = !isVideoTab || filter === "all" || c.archetype === filter;
+    return matchPlatform && matchArchetype;
+  });
+
+  const galleryAspectClass =
+    platformFilter === "公众号"
+      ? "vh-gallery vh-gallery-wide"
+      : platformFilter === "小红书"
+        ? "vh-gallery vh-gallery-portrait"
+        : "vh-gallery";
 
   /** 一键带入试玩：完整覆写标题/副标题/栏目与原型预设，绝不残留默认旧文案，且默认不勾角色参考图。 */
   function tryExample(ex: GuidedExample) {
@@ -256,9 +270,10 @@ export function ViralCoverHome() {
     window.location.href = "/studio";
   }
 
-  /** 从原型卡片或案例拆解卡直接带入对应原型与配色进入 /studio。 */
-  function applyArchetypeInStudio(archId: ArchetypeId) {
+  /** 从原型卡片或案例拆解卡直接带入对应原型、尺寸与配色进入 /studio。 */
+  function applyArchetypeInStudio(archId: ArchetypeId, sceneOverride?: SceneId) {
     const arch = archetypeById(archId);
+    if (sceneOverride) s.setScene(sceneOverride);
     s.setArchetype(archId);
     s.setTemplate(arch.studioPreset.template);
     s.setPreset({ ...arch.studioPreset.palette, titleFont: arch.studioPreset.titleFont });
@@ -275,11 +290,11 @@ export function ViralCoverHome() {
           <span className="vh-brand-tag">COVER · {brand.version}</span>
         </a>
         <nav className="vh-links" aria-label="主导航">
+          <a href="#cases">全平台爆款拆解</a>
           <a href="#truth">为什么没流量</a>
-          <a href="#why">为什么用 FOLIO</a>
-          <a href="#archetypes">5 大原型</a>
           <a href="#examples">一键试玩</a>
-          <a href="#gallery">百万爆款拆解</a>
+          <a href="#gallery">实测成品</a>
+          <a href="#archetypes">5 大原型</a>
           <a href="/atlas">583 画风库</a>
         </nav>
         <a className="vh-btn vh-btn-accent" href="/studio">
@@ -351,6 +366,91 @@ export function ViralCoverHome() {
                 <span className="vh-chip-dark">科普 · 微距奇观</span>
               </div>
             </div>
+          </div>
+        </section>
+
+        {/* 第一核心板块：全平台真实爆款封面拆解参考（置顶紧随 Hero，按平台自动适配 16:9 / 2.35:1 / 3:4 画幅） */}
+        <section id="cases" className="vh-sec" aria-label="全平台真实爆款封面拆解参考">
+          <div className="vh-sec-head">
+            <div>
+              <span className="vh-kicker">REAL VIRAL BREAKDOWN · YOUTUBE / B站 / 公众号 10W+ / 小红书万赞</span>
+              <h2>全平台真实爆款封面拆解参考</h2>
+            </div>
+            <div className="vh-tabs" role="tablist" aria-label="按平台筛选爆款">
+              {(["video", "YouTube", "B站", "公众号", "小红书"] as const).map((pf) => (
+                <button
+                  key={pf}
+                  role="tab"
+                  aria-selected={platformFilter === pf}
+                  className={platformFilter === pf ? "is-on" : ""}
+                  onClick={() => {
+                    setPlatformFilter(pf);
+                    if (pf === "公众号" || pf === "小红书") setFilter("all");
+                  }}
+                >
+                  {pf === "video"
+                    ? `视频爆款精选（${viralCases.filter((x) => x.platform === "YouTube" || x.platform === "B站").length}）`
+                    : pf === "YouTube"
+                      ? `YouTube 百万爆款（${viralCases.filter((x) => x.platform === "YouTube").length}）`
+                      : pf === "B站"
+                        ? `B站千万爆款（${viralCases.filter((x) => x.platform === "B站").length}）`
+                        : pf === "公众号"
+                          ? `公众号 10w+（${viralCases.filter((x) => x.platform === "公众号").length}）`
+                          : `小红书 万赞（${viralCases.filter((x) => x.platform === "小红书").length}）`}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {isVideoTab ? (
+            <div className="vh-tabs" role="tablist" aria-label="按原型筛选爆款">
+              <button role="tab" aria-selected={filter === "all"} className={filter === "all" ? "is-on" : ""} onClick={() => setFilter("all")}>
+                全部原型
+              </button>
+              {viralArchetypes.map((a) => (
+                <button key={a.id} role="tab" aria-selected={filter === a.id} className={filter === a.id ? "is-on" : ""} onClick={() => setFilter(a.id)}>
+                  {a.name}
+                </button>
+              ))}
+            </div>
+          ) : null}
+
+          <div className={galleryAspectClass}>
+            {shownCases.map((c) => {
+              const arch = archetypeById(c.archetype);
+              const targetScene: SceneId =
+                c.scene ?? (c.platform === "B站" ? "bili" : c.platform === "YouTube" ? "youtube" : c.platform === "公众号" ? "wechat" : "xhs");
+              return (
+                <article key={c.id} className="vh-case">
+                  <div className="vh-case-media">
+                    <img src={c.coverSrc} alt={c.title} loading="lazy" decoding="async" className="vh-case-real-img" />
+                    <span className="vh-chip-dark">
+                      {c.platform} · {c.category} · {c.viewsLabel}
+                    </span>
+                    <span className="vh-chip-red">{c.outlierLabel}</span>
+                  </div>
+                  <div className="vh-case-content">
+                    <div className="vh-case-meta">
+                      <strong>{arch.name}</strong>
+                      <span>{c.textTag}</span>
+                    </div>
+                    <p className="vh-case-why">{c.whyItClicks}</p>
+                    <div className="vh-case-actions">
+                      {c.videoUrl ? (
+                        <a href={c.videoUrl} target="_blank" rel="noreferrer" title={c.title}>
+                          {c.channel} · 看原片 <ArrowUpRight />
+                        </a>
+                      ) : (
+                        <span className="vh-compare-meta">{c.channel}</span>
+                      )}
+                      <button className="vh-btn vh-btn-ghost vh-btn-sm" onClick={() => applyArchetypeInStudio(c.archetype, targetScene)}>
+                        用此原型 <ArrowRight />
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
           </div>
         </section>
 
@@ -646,76 +746,6 @@ export function ViralCoverHome() {
                 </div>
               </article>
             ))}
-          </div>
-        </section>
-
-        {/* 百万播放真实数据拆解参考（可筛选查看原视频） */}
-        <section className="vh-sec" aria-label="百万播放原视频拆解参考">
-          <div className="vh-sec-head">
-            <div>
-              <span className="vh-kicker">1M+ VIRAL BREAKDOWN · B站 + YOUTUBE</span>
-              <h2>百万 / 千万播放原视频拆解参考</h2>
-            </div>
-            <div className="vh-tabs" role="tablist" aria-label="按平台筛选爆款">
-              {(["all", "B站", "YouTube"] as const).map((pf) => (
-                <button
-                  key={pf}
-                  role="tab"
-                  aria-selected={platformFilter === pf}
-                  className={platformFilter === pf ? "is-on" : ""}
-                  onClick={() => setPlatformFilter(pf)}
-                >
-                  {pf === "all"
-                    ? `全平台（${viralCases.length}）`
-                    : pf === "B站"
-                      ? `B站千万爆款（${viralCases.filter((x) => x.platform === "B站").length}）`
-                      : `YouTube 百万爆款（${viralCases.filter((x) => x.platform === "YouTube").length}）`}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="vh-tabs" role="tablist" aria-label="按原型筛选爆款">
-            <button role="tab" aria-selected={filter === "all"} className={filter === "all" ? "is-on" : ""} onClick={() => setFilter("all")}>
-              全部原型
-            </button>
-            {viralArchetypes.map((a) => (
-              <button key={a.id} role="tab" aria-selected={filter === a.id} className={filter === a.id ? "is-on" : ""} onClick={() => setFilter(a.id)}>
-                {a.name}
-              </button>
-            ))}
-          </div>
-
-          <div className="vh-gallery">
-            {shownCases.map((c) => {
-              const arch = archetypeById(c.archetype);
-              return (
-                <article key={c.id} className="vh-case">
-                  <div className="vh-case-media">
-                    <img src={c.coverSrc} alt={c.title} loading="lazy" decoding="async" className="vh-case-real-img" />
-                    <span className="vh-chip-dark">
-                      {c.platform} · {c.category} · {c.viewsLabel}
-                    </span>
-                    <span className="vh-chip-red">{c.outlierLabel}</span>
-                  </div>
-                  <div className="vh-case-content">
-                    <div className="vh-case-meta">
-                      <strong>{arch.name}</strong>
-                      <span>{c.textTag}</span>
-                    </div>
-                    <p className="vh-case-why">{c.whyItClicks}</p>
-                    <div className="vh-case-actions">
-                      <a href={c.videoUrl} target="_blank" rel="noreferrer" title={c.title}>
-                        {c.channel} · 看原片 <ArrowUpRight />
-                      </a>
-                      <button className="vh-btn vh-btn-ghost vh-btn-sm" onClick={() => applyArchetypeInStudio(c.archetype)}>
-                        用此原型 <ArrowRight />
-                      </button>
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
           </div>
         </section>
 
