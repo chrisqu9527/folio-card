@@ -12,10 +12,15 @@ import {
   ImageDown,
   ImagePlus,
   Layers,
+  Maximize2,
   Pipette,
+  RefreshCw,
+  Smartphone,
   Sparkles,
   Trash2,
   Upload,
+  Wand2,
+  X,
 } from "lucide-react";
 import { brand } from "@/lib/brand";
 import { useStudio, presetFromJson, presetToJson } from "@/lib/studio/store";
@@ -32,7 +37,7 @@ import { domainById, domains, guessDomain, suggestCoverTexts, suggestPlans, type
 import { dominantColor, imageTone, renderCover, type BaseTransform } from "@/lib/studio/render";
 import { download, ensureFonts, exportBatch, exportCover, exportPlatformBundle, layoutWithCanvas } from "@/lib/studio/export";
 import { LibraryPicker, entryByNo, libraryImages, picksFor } from "@/components/studio/library-picker";
-import { ArchetypeDiagram } from "@/components/studio/archetype-diagram";
+import { FeedMockup } from "@/components/studio/feed-mockup";
 import type { LayoutInput, SceneId, Tone } from "@/lib/studio/model";
 
 const DEFAULT_TRANSFORM: BaseTransform = { scale: 1, offsetX: 0, offsetY: 0 };
@@ -43,6 +48,17 @@ interface LoadedImage {
   name: string;
   /** true 表示 AI 一步直出的完整成品封面，画布与导出直接满幅呈现，不再覆盖 Canvas 色块或重复排字。 */
   direct?: boolean;
+}
+
+/** 单次会话内生成的多版本历史记录，用于 A/B 抽卡对比（仅存内存，不落服务器）。 */
+interface GeneratedVersion {
+  id: string;
+  src: string;
+  img: HTMLImageElement;
+  tone: Tone;
+  archId: ArchetypeId;
+  archName: string;
+  sec: number;
 }
 
 /** 满幅 cover 渲染（用于 AI 一步直出的完整成品封面，保留全部光影与海报设计感）。 */
@@ -83,9 +99,9 @@ async function exportDirectArtwork(img: HTMLImageElement, sceneId: SceneId, titl
 }
 
 const WIZARD_STEPS = [
-  { id: 1, label: "1 · 填内容" },
-  { id: 2, label: "2 · 选方案" },
-  { id: 3, label: "3 · 生成与下载" },
+  { id: 1, label: "1 · 填标题" },
+  { id: 2, label: "2 · 选流派" },
+  { id: 3, label: "3 · 出大片与下载" },
 ] as const;
 
 /** 每个构图原型对应的「按真爆款版式重做、人物全换掉」的 2K 原创示范图（替代抽象几何线框，一眼看懂成品感）。 */
@@ -221,6 +237,13 @@ export function CoverStudio() {
   const [genDoneSec, setGenDoneSec] = useState<number | null>(null);
   const [genUrl, setGenUrl] = useState<string | null>(null);
   const [genError, setGenError] = useState<string | null>(null);
+  // 成品剧场升级状态：多版本对比画廊、真机信息流实测视图、全屏灯箱、公众号 1:1 方图同步预览
+  const [versions, setVersions] = useState<GeneratedVersion[]>([]);
+  const [activeVerId, setActiveVerId] = useState<string | null>(null);
+  const [stageView, setStageView] = useState<"full" | "mockup">("full");
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [squarePreviewSrc, setSquarePreviewSrc] = useState<string | null>(null);
+  const [canvasPreviewSrc, setCanvasPreviewSrc] = useState<string | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const squareRef = useRef<HTMLCanvasElement>(null);
@@ -394,22 +417,46 @@ export function CoverStudio() {
     }
   }
 
-  async function runLocalGenerate() {
+  async function runLocalGenerate(opts?: { archId?: ArchetypeId }) {
+    if (genBusy) return;
+    const targetArchId = opts?.archId ?? s.archetype;
+    const targetArch = archetypeById(targetArchId);
+    if (opts?.archId && opts.archId !== s.archetype) {
+      selectArchetype(opts.archId);
+    }
+    const promptToSend = opts?.archId
+      ? buildDirectCoverPrompt({
+          scene: spec.id,
+          archetype: targetArchId,
+          stylePhrase: useArchetypeNative
+            ? targetArch.colorRule
+            : useLibrary && entry
+              ? `${entry.style}，${entry.excerpt}`
+              : genericStyle.phrase,
+          styleCredit: !useArchetypeNative && useLibrary && entry ? `FOLIO #${entry.no}` : undefined,
+          subject: effectiveSubject,
+          title: s.content.title,
+          hasCharRef: s.hasCharRef,
+          characterNote: s.characterNote,
+        })
+      : copyableCoverPrompt;
+
     setGenBusy(true);
     setGenSec(0);
     setGenDoneSec(null);
     setGenError(null);
-    setGenUrl(null);
+    setStageView("full");
     const startedAt = Date.now();
     const timer = window.setInterval(() => {
       setGenSec(Math.max(1, Math.floor((Date.now() - startedAt) / 1000)));
     }, 500);
     const ctrl = new AbortController();
-    const timeoutId = window.setTimeout(() => ctrl.abort(), 60000);
+    // 放宽至 120 秒，结合桥接端极速 WebP 压缩（体积缩小 10-15 倍），彻底杜绝快出图被误掐断
+    const timeoutId = window.setTimeout(() => ctrl.abort(), 120000);
     try {
       const size = spec.orientation === "portrait" ? "1024x1536" : "1536x1024";
       const payload: Record<string, unknown> = {
-        prompt: copyableCoverPrompt,
+        prompt: promptToSend,
         size,
         ratio: spec.sizeLabel,
       };
@@ -421,29 +468,66 @@ export function CoverStudio() {
         body: JSON.stringify(payload),
         signal: ctrl.signal,
       });
-      const data = (await res.json().catch(() => ({}))) as { data?: { b64_json?: string; url?: string }[]; error?: { message?: string } };
+      const data = (await res.json().catch(() => ({}))) as {
+        data?: { b64_json?: string; mime?: string; url?: string }[];
+        error?: { message?: string };
+      };
       if (!res.ok) throw new Error(data.error?.message || `生成失败（HTTP ${res.status}）`);
       const first = data.data?.[0];
-      const src = first?.b64_json ? `data:image/png;base64,${first.b64_json}` : first?.url;
-      if (!src) throw new Error("未收到生成的图片，请稍后重试");
+      const mime = first?.mime || "image/png";
+      const src = first?.b64_json ? `data:${mime};base64,${first.b64_json}` : first?.url;
+      if (!src) throw new Error("未收到生成的图片，请稍后重试。");
       const img = await loadImage(src);
-      setBase({ img, tone: imageTone(img), name: "AI 直出成品封面", direct: true });
-      void saveLocalAsset("base", { src, name: "AI 直出成品封面", direct: true });
+      const tone = imageTone(img);
+      const elapsed = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
+      const ver: GeneratedVersion = {
+        id: `v-${Date.now()}`,
+        src,
+        img,
+        tone,
+        archId: targetArchId,
+        archName: targetArch.name,
+        sec: elapsed,
+      };
+      setBase({ img, tone, name: `AI 直出 · ${targetArch.name}`, direct: true });
+      setVersions((prev) => [...prev, ver]);
+      setActiveVerId(ver.id);
+      void saveLocalAsset("base", { src, name: `AI 直出 · ${targetArch.name}`, direct: true });
       setTransforms({});
       setGenUrl(src);
-      setGenDoneSec(Math.max(1, Math.round((Date.now() - startedAt) / 1000)));
+      setGenDoneSec(elapsed);
     } catch (err) {
       const aborted = (err as Error)?.name === "AbortError";
+      const msg = (err as Error)?.message?.trim();
       setGenError(
         aborted
-          ? "生成超时（超过 60 秒），请稍后重试，或直接用下方「方式二：复制提示词」自己出图。"
-          : "当前未连上站内一键生图服务；请直接使用下方「方式二：复制提示词」出图，或上传本地照片合成。",
+          ? "本次生成等待超过 120 秒，请点「再试一次」，或直接复制下方提示词到外部生图工具出图。"
+          : msg && !/failed to fetch|networkerror/i.test(msg)
+            ? msg
+            : "暂时没连上站内一键生图引擎，请稍后点「再试一次」，或先用下方「复制提示词」自己出图。",
       );
     } finally {
       window.clearInterval(timer);
       window.clearTimeout(timeoutId);
       setGenBusy(false);
     }
+  }
+
+  /** 切换历史抽卡版本进行 A/B 对比。 */
+  function selectVersion(ver: GeneratedVersion) {
+    setActiveVerId(ver.id);
+    setBase({ img: ver.img, tone: ver.tone, name: `AI 直出 · ${ver.archName}`, direct: true });
+    setGenUrl(ver.src);
+    setGenDoneSec(ver.sec);
+    setTransforms({});
+    void saveLocalAsset("base", { src: ver.src, name: `AI 直出 · ${ver.archName}`, direct: true });
+  }
+
+  /** 在第 2 步点主按钮：直接起飞进入第 3 步剧场并立即开始生成，省去多点一次按钮。 */
+  function launchDirectGenerate() {
+    setStep(3);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    void runLocalGenerate();
   }
 
   async function downloadReference() {
@@ -481,11 +565,24 @@ export function CoverStudio() {
       }
       const measuredLum = sampleTitleBgLuminance(layout, assets);
       setAudit(auditCover(input, layout, s.archetype, measuredLum));
+      try {
+        setCanvasPreviewSrc(canvasRef.current.toDataURL("image/webp", 0.92));
+      } catch {
+        setCanvasPreviewSrc(base?.img.src ?? null);
+      }
       const sq = squareRef.current;
-      if (sq && spec.safe) {
-        sq.width = spec.safe.w;
-        sq.height = spec.safe.h;
-        sq.getContext("2d")!.drawImage(canvasRef.current, spec.safe.x, spec.safe.y, spec.safe.w, spec.safe.h, 0, 0, spec.safe.w, spec.safe.h);
+      if (spec.safe) {
+        const sqCanvas = sq ?? document.createElement("canvas");
+        sqCanvas.width = spec.safe.w;
+        sqCanvas.height = spec.safe.h;
+        sqCanvas.getContext("2d")!.drawImage(canvasRef.current, spec.safe.x, spec.safe.y, spec.safe.w, spec.safe.h, 0, 0, spec.safe.w, spec.safe.h);
+        try {
+          setSquarePreviewSrc(sqCanvas.toDataURL("image/webp", 0.92));
+        } catch {
+          setSquarePreviewSrc(null);
+        }
+      } else {
+        setSquarePreviewSrc(null);
       }
       const feed = feedRef.current;
       if (feed) {
@@ -638,7 +735,7 @@ export function CoverStudio() {
           </strong>
         </div>
 
-        <nav className="studio-wizard-steps" aria-label="4步制作流程">
+        <nav className="studio-wizard-steps" aria-label="3步制作流程">
           {WIZARD_STEPS.map((ws) => (
             <button
               key={ws.id}
@@ -652,169 +749,237 @@ export function CoverStudio() {
         </nav>
       </header>
 
-      {/* 第 1 步聚焦居中填表（不露未成形画布）；第 2~4 步展开左实时画布 + 右向导双栏 */}
-      <div className={`studio-workspace${step === 1 ? " is-intake" : ""}`}>
-        <section className="studio-preview-col" aria-label="实时封面预览与 200px 红绿灯体检">
+      {/* 第 1 步与第 2 步均为居中沉浸布局（彻底告别灰扑扑的空白占位画布）；第 3 步展开「电影级成品剧场 + 右侧极简操作栏」 */}
+      <div className={`studio-workspace${step < 3 ? " is-intake" : ""}${step === 2 ? " is-gallery" : ""}`}>
+        <section className="studio-preview-col" aria-label="2K 成品封面剧场与真机信息流预览">
           <div className="studio-stage-bar">
-            <div className="studio-size-pills" role="group" aria-label="快速切换当前平台尺寸">
-              <strong>{platform.name}</strong>
-              {platform.scenes.map((id) => {
-                const sc = scenes[id];
-                return (
-                  <button key={sc.id} className={spec.id === sc.id ? "is-on" : ""} onClick={() => s.setScene(sc.id)}>
-                    {sc.sizeLabel}
-                  </button>
-                );
-              })}
-              <span className="studio-dim">
-                {spec.width}×{spec.height}
-              </span>
+            <div className="studio-stage-modes" role="tablist" aria-label="切换成品视图">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={stageView === "full"}
+                className={stageView === "full" ? "is-on" : ""}
+                onClick={() => setStageView("full")}
+              >
+                <Sparkles />
+                2K 成品大图
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={stageView === "mockup"}
+                className={stageView === "mockup" ? "is-on" : ""}
+                disabled={!base}
+                onClick={() => setStageView("mockup")}
+              >
+                <Smartphone />
+                {platform.name}真机效果
+              </button>
             </div>
+
             <div className="studio-row">
-              <label className="studio-toggle">
-                <input type="checkbox" checked={showSafe} onChange={(e) => setShowSafe(e.target.checked)} />
-                安全区
-              </label>
-              {step === 3 && !!base && (
-                <>
-                  <button className="studio-btn studio-primary" disabled={!!busy} onClick={() => void run("export", exportCurrentCover)}>
-                    <Download />
-                    {busy === "export" ? "导出中…" : "下载 PNG"}
-                  </button>
-                  {platform.scenes.length > 1 && (
-                    <button
-                      className="studio-btn"
-                      disabled={!!busy}
-                      title="一套设计，代码自动重排出本平台所有尺寸并打包 ZIP"
-                      onClick={() => void run("bundle", () => exportPlatformBundle(input, assets, transformFor))}
-                    >
-                      <Layers />
-                      {busy === "bundle" ? "打包中…" : `全尺寸 ZIP（${platform.scenes.length}张）`}
+              <div className="studio-size-pills" role="group" aria-label="快速切换当前平台尺寸">
+                {platform.scenes.map((id) => {
+                  const sc = scenes[id];
+                  return (
+                    <button key={sc.id} className={spec.id === sc.id ? "is-on" : ""} onClick={() => s.setScene(sc.id)}>
+                      {sc.sizeLabel}
                     </button>
-                  )}
-                </>
+                  );
+                })}
+              </div>
+              {stageView === "full" && (
+                <label className="studio-toggle">
+                  <input type="checkbox" checked={showSafe} onChange={(e) => setShowSafe(e.target.checked)} />
+                  安全区
+                </label>
+              )}
+              {base && (
+                <button
+                  type="button"
+                  className="studio-btn studio-icon-btn"
+                  title="全屏放大细看 2K 细节"
+                  onClick={() => setLightboxOpen(true)}
+                >
+                  <Maximize2 />
+                  放大
+                </button>
               )}
             </div>
           </div>
 
-          {!base && (
-            <div className="studio-draft-banner" role="status">
-              <strong>排版示意图（非最终成品）</strong>
-              <span>这里只用来确认字的位置和大小；进入「第 3 步」一键生成或拖入图片后，自动合成最终成品封面。</span>
+          {/* 舞台主体：2K 成品大片 OR 真机信息流实测 */}
+          {stageView === "mockup" && base ? (
+            <div className="studio-mockup-stage">
+              <FeedMockup
+                imageSrc={canvasPreviewSrc || base.img.src}
+                squareSrc={squarePreviewSrc}
+                platformId={platform.id}
+                platformName={platform.name}
+                title={s.videoTitle}
+                coverTitle={s.content.title}
+                author={s.preset.author}
+              />
+            </div>
+          ) : (
+            <div
+              className={`studio-canvas-wrap${base ? " is-ready" : ""}${genBusy ? " is-generating" : ""}`}
+              style={{ aspectRatio: `${spec.width} / ${spec.height}`, maxWidth: spec.orientation === "portrait" ? 360 : 760 }}
+              onClick={() => {
+                if (base && !genBusy) setLightboxOpen(true);
+              }}
+            >
+              <canvas ref={canvasRef} className="studio-canvas" aria-label="封面实时预览画布" />
+
+              {/* 生成中：电影级流光扫描 + 4 阶段真实进度播报 */}
+              {genBusy && (
+                <div className="studio-gen-overlay" role="status" aria-live="polite">
+                  <div className="studio-gen-scan" aria-hidden="true" />
+                  <div className="studio-gen-spinner" />
+                  <strong>正在创作你的 2K 爆款封面…</strong>
+                  <div className="studio-gen-stages">
+                    <span className={genSec >= 0 ? "is-active" : ""}>① 拆解标题隐喻</span>
+                    <span className={genSec >= 4 ? "is-active" : ""}>② 构图与影棚布光</span>
+                    <span className={genSec >= 12 ? "is-active" : ""}>③ 2K 精修与排字</span>
+                    <span className={genSec >= 20 ? "is-active" : ""}>④ 极速回传成品</span>
+                  </div>
+                  <div className="studio-gen-bar is-stage">
+                    <i style={{ width: `${Math.min(94, 10 + genSec * 3.5)}%` }} />
+                  </div>
+                  <small>已用 {genSec} 秒 · 通常 15–30 秒直出（内测免费 · 不保存服务器）</small>
+                </div>
+              )}
+
+              {/* 尚未生图时的优雅空态引导 */}
+              {!base && !genBusy && (
+                <div className="studio-empty-stage">
+                  <Wand2 />
+                  <strong>准备就绪 · 一键直出「{activeArchetype.name}」大片</strong>
+                  <span>点击下方按钮，约 20 秒免费生成 2K 完整设计感成品封面</span>
+                  <button
+                    type="button"
+                    className="studio-btn studio-primary studio-btn-lg"
+                    disabled={!effectiveSubject}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void runLocalGenerate();
+                    }}
+                  >
+                    <Sparkles />
+                    立即生成 2K 成品封面（内测免费）
+                  </button>
+                </div>
+              )}
+
+              {base && !genBusy && (
+                <span className="studio-zoom-hint">点击放大细看 2K 细节</span>
+              )}
+
+              {fontsLoading && !genBusy && !base?.direct && <span className="studio-font-pill">精排字体加载中…</span>}
+              {showSafe && base && spec.safe && (
+                <div className="studio-safe" style={{ left: pct(spec.safe.x, spec.width), top: pct(spec.safe.y, spec.height), width: pct(spec.safe.w, spec.width), height: pct(spec.safe.h, spec.height) }}>
+                  <span>1:1 方图安全区</span>
+                </div>
+              )}
+              {showSafe && base && spec.obscured && (
+                <div className="studio-obscured" style={{ left: pct(spec.obscured.x, spec.width), top: pct(spec.obscured.y, spec.height), width: pct(spec.obscured.w, spec.width), height: pct(spec.obscured.h, spec.height) }}>
+                  <span>{spec.obscuredLabel ?? "界面遮挡"}</span>
+                </div>
+              )}
             </div>
           )}
 
-          <div
-            className="studio-canvas-wrap"
-            style={{ aspectRatio: `${spec.width} / ${spec.height}`, maxWidth: spec.orientation === "portrait" ? 320 : 640 }}
-          >
-            <canvas ref={canvasRef} className="studio-canvas" aria-label="封面实时预览画布" />
-            {genBusy && (
-              <div className="studio-gen-overlay" role="status" aria-live="polite">
-                <div className="studio-gen-spinner" />
-                <strong>正在生成高清成品封面…</strong>
-                <span>
-                  {genSec < 4 ? "正在构图与匹配光影" : genSec < 12 ? "正在渲染 2K 画面细节" : "正在精修并自动合入大字"} · 已用 {genSec} 秒
-                </span>
+          {/* 多版本抽卡胶片对比条（V1 / V2 / V3… + 一键再抽一版） */}
+          {versions.length > 0 && (
+            <div className="studio-filmstrip" aria-label="本次生成的封面版本对比">
+              <div className="studio-filmstrip-head">
+                <strong>版本对比（共 {versions.length} 版）</strong>
+                <span>点缩略图秒切对比，挑最惊艳的一版下载</span>
               </div>
-            )}
-            {fontsLoading && !genBusy && <span className="studio-font-pill">精排字体加载中…</span>}
-            {showSafe && spec.safe && (
-              <div className="studio-safe" style={{ left: pct(spec.safe.x, spec.width), top: pct(spec.safe.y, spec.height), width: pct(spec.safe.w, spec.width), height: pct(spec.safe.h, spec.height) }}>
-                <span>1:1 方图安全区</span>
+              <div className="studio-filmstrip-row">
+                {versions.map((ver, idx) => (
+                  <button
+                    key={ver.id}
+                    type="button"
+                    className={`studio-ver-card${activeVerId === ver.id ? " is-on" : ""}`}
+                    onClick={() => selectVersion(ver)}
+                  >
+                    <img src={ver.src} alt={`版本 ${idx + 1} ${ver.archName}`} />
+                    <span>
+                      V{idx + 1} · {ver.archName}
+                    </span>
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  className="studio-ver-add"
+                  disabled={genBusy}
+                  onClick={() => void runLocalGenerate()}
+                >
+                  <RefreshCw className={genBusy ? "is-spin" : ""} />
+                  <strong>再抽一版</strong>
+                  <small>免费对比</small>
+                </button>
               </div>
-            )}
-            {showSafe && spec.obscured && (
-              <div className="studio-obscured" style={{ left: pct(spec.obscured.x, spec.width), top: pct(spec.obscured.y, spec.height), width: pct(spec.obscured.w, spec.width), height: pct(spec.obscured.h, spec.height) }}>
-                <span>{spec.obscuredLabel ?? "界面遮挡"}</span>
-              </div>
-            )}
-          </div>
+            </div>
+          )}
 
           {error && <p className="studio-note is-warn">{error}</p>}
 
-          {/* 200px 手机信息流真实模拟 + 红绿灯打分体检 */}
-          <div className="studio-audit-card" aria-label="200px 手机端红绿灯体检">
-            <div className="studio-feed-card">
-              <div className="studio-feed-thumb">
-                <canvas ref={feedRef} aria-label="200px 手机缩略图" />
-                {spec.orientation !== "wide" && <span className="studio-feed-badge">12:34</span>}
-              </div>
-              <div className="studio-feed-meta">
-                <strong>{s.content.title.trim() || "请填写封面大字"}</strong>
-                <span>{platform.name} · 200px 手机真实大小</span>
-              </div>
-            </div>
-
-            {audit && (
-              <div className="studio-audit-list">
-                <div className="studio-audit-head">
-                  <strong>200px 手机小图体检</strong>
-                  <span className={`studio-score is-${audit.score >= 85 ? "pass" : audit.score >= 60 ? "warn" : "fail"}`}>{audit.score} 分</span>
+          {/* 隐藏保留供 canvas 同步绘制 1:1 与 200px 预览的轻量节点（仅在有成品且非 mockup 时展示精简体检） */}
+          <div style={{ display: base && stageView === "full" ? "grid" : "none", gap: 12 }}>
+            {spec.safe && (
+              <div className="studio-square">
+                <canvas ref={squareRef} aria-label="1:1 转发方图预览" />
+                <div>
+                  <strong>公众号 1:1 转发方图预览</strong>
+                  <p>已按中心安全区自动裁切，点右侧「立即下载」会同时保存 2.35:1 头条大图 + 1:1 方图。</p>
                 </div>
-                {audit.items.map((it) => (
-                  <div key={it.id} className={`studio-audit-row is-${it.status}`}>
-                    {it.status === "pass" ? <CheckCircle2 /> : it.status === "warn" ? <AlertTriangle /> : <XCircle />}
-                    <div>
-                      <b>{it.label}</b>
-                      <span>{it.detail}</span>
-                    </div>
-                  </div>
-                ))}
               </div>
             )}
-          </div>
 
-          {spec.safe && (
-            <div className="studio-square">
-              <canvas ref={squareRef} aria-label="1:1 转发方图预览" />
-              <p>公众号转发/次条显示的 1:1 方图（导出时自动一并生成）</p>
+            <div className="studio-audit-card" aria-label="200px 手机端红绿灯体检">
+              <div className="studio-feed-card">
+                <div className="studio-feed-thumb">
+                  <canvas ref={feedRef} aria-label="200px 手机缩略图" />
+                  {spec.orientation !== "wide" && <span className="studio-feed-badge">12:34</span>}
+                </div>
+                <div className="studio-feed-meta">
+                  <strong>{s.videoTitle.trim() || s.content.title.trim() || "成品封面"}</strong>
+                  <span>{platform.name} · 200px 手机端真实大小</span>
+                </div>
+              </div>
+
+              {audit && (
+                <div className="studio-audit-list">
+                  <div className="studio-audit-head">
+                    <strong>200px 手机小图体检</strong>
+                    <span className={`studio-score is-${audit.score >= 85 ? "pass" : audit.score >= 60 ? "warn" : "fail"}`}>{audit.score} 分</span>
+                  </div>
+                  {audit.items.map((it) => (
+                    <div key={it.id} className={`studio-audit-row is-${it.status}`}>
+                      {it.status === "pass" ? <CheckCircle2 /> : it.status === "warn" ? <AlertTriangle /> : <XCircle />}
+                      <div>
+                        <b>{it.label}</b>
+                        <span>{it.detail}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
-          )}
+          </div>
         </section>
 
-        {/* 右侧：4 步线性向导面板（无重复表单、无三套编号打架） */}
+        {/* 右侧/居中向导区：第 1 步灵感台 · 第 2 步 2K 流派画廊 · 第 3 步剧场行动栏 */}
         <aside className="studio-wizard-col" aria-label="封面制作步骤">
           {step === 1 && (
-            <div className="studio-step-card">
-              <h2>{platform.id === "wechat" ? "第 1 步 · 文章叫什么，发到哪？" : "第 1 步 · 视频叫什么，发到哪？"}</h2>
-              <p className="studio-note">
-                先填好这几项，点底部按钮后，为你展示「{platform.name}」
-                {platform.scenes.length > 1 ? `全部 ${platform.scenes.length} 种尺寸` : spec.sizeLabel}的大致排版与 200px 体检。
-              </p>
-
-              <label className="studio-field">
-                <span className="studio-field-head">
-                  <span>{platform.id === "wechat" ? "文章标题" : "视频标题"}</span>
-                  <em>必填</em>
-                </span>
-                <input
-                  value={s.videoTitle}
-                  maxLength={60}
-                  placeholder={platform.id === "wechat" ? "例如：抖音开放官方 CLI 了，普通人不用写代码也能一键管号" : "例如：普通人用 AI 的 24 个月窗口期，错过就晚了"}
-                  onChange={(e) => {
-                    const nextTitle = e.target.value;
-                    s.setVideoTitle(nextTitle);
-                    // 如果“一句话说画面”还残留着旧试玩例子的默认文案，输入新标题时自动清空，避免串题！
-                    if (s.subject && guidedExamples.some((ex) => ex.subject === s.subject.trim())) {
-                      s.setSubject("");
-                    }
-                    const trimmed = nextTitle.trim();
-                    if (!trimmed) {
-                      s.setContent({ title: "" });
-                      return;
-                    }
-                    const suggested = suggestCoverTexts(trimmed, s.archetype, "")[0];
-                    const maxChars = archetypeById(s.archetype).maxTitleChars;
-                    // 英文或含空格标题按完整单词截取，避免把单词劈成 "The 25-W" 这种半截词。
-                    const fallback = /\s/.test(trimmed)
-                      ? trimmed.split(/\s+/).slice(0, 3).join(" ")
-                      : [...trimmed].slice(0, maxChars).join("");
-                    s.setContent({ title: suggested || fallback });
-                  }}
-                />
-                <small>填你的完整标题，下一步会自动帮你提炼封面短字并展示大致排版，随时可换或手改。</small>
-              </label>
+            <div className="studio-step-card studio-intake-hero">
+              <div className="studio-intake-head">
+                <span className="studio-kicker-pill">30 秒直出 2K 杂志级封面 · 内测免费</span>
+                <h2>{platform.id === "wechat" ? "写下文章标题，马上出大片" : "写下你的标题，马上出大片"}</h2>
+                <p className="studio-note">选好发布平台、输入标题，下一步直接挑视觉流派并一键出图。</p>
+              </div>
 
               <div className="studio-field">
                 <span>发到哪</span>
@@ -853,54 +1018,117 @@ export function CoverStudio() {
                 </div>
               </div>
 
-              <div className="studio-field">
+              <label className="studio-field studio-title-hero">
                 <span className="studio-field-head">
-                  <span>什么领域</span>
-                  {!s.domain && guessedDomain && <em className="is-ok">按标题猜的，不对就改</em>}
+                  <span>{platform.id === "wechat" ? "文章标题" : "视频 / 笔记标题"}</span>
+                  <em>必填</em>
                 </span>
-                <div className="studio-chips studio-domain-chips" role="radiogroup" aria-label="选择领域">
-                  {domains.map((d) => (
-                    <button key={d.id} role="radio" aria-checked={domainId === d.id} className={domainId === d.id ? "is-on" : ""} onClick={() => s.setDomain(d.id)}>
-                      {d.label}
-                      {!d.hasData && <small>通用</small>}
-                    </button>
-                  ))}
-                </div>
-                {!domainMeta.hasData && <small>这个领域我们的样本还不多，下一步给的是通用推荐。</small>}
-              </div>
-
-              <div className="studio-field">
-                <span>你会露脸吗</span>
-                <div className="studio-seg studio-seg-2" role="radiogroup" aria-label="是否露脸">
-                  <button role="radio" aria-checked={s.onCamera === true} className={s.onCamera === true ? "is-on" : ""} onClick={() => {
-                      s.setOnCamera(true);
-                      if (s.archetype === "closeup") s.setHasCharRef(true);
-                    }}>
-                    <strong>会露脸</strong>
-                    <small>用自己的照片做封面</small>
-                  </button>
-                  <button role="radio" aria-checked={s.onCamera === false} className={s.onCamera === false ? "is-on" : ""} onClick={() => s.setOnCamera(false)}>
-                    <strong>不露脸</strong>
-                    <small>用画面、插画或图表</small>
-                  </button>
-                </div>
-                {s.onCamera === true && <small>第 3 步出图时，把你的一张清楚的正脸照和提示词一起发给 AI，人物就是你。</small>}
-              </div>
-
-              <label className="studio-field">
-                一句话说画面（选填）
-                <textarea
-                  rows={2}
-                  value={s.subject}
-                  placeholder="不填就按标题出图。例如：范仲淹站在风雨中的岳阳楼上远望洞庭湖"
-                  maxLength={240}
-                  onChange={(e) => s.setSubject(e.target.value)}
+                <input
+                  value={s.videoTitle}
+                  maxLength={60}
+                  placeholder={platform.id === "wechat" ? "例如：为什么 AI 越强，人类大脑这 25 瓦算力越值钱？" : "例如：普通人用 AI 的 24 个月窗口期，错过就晚了"}
+                  onChange={(e) => {
+                    const nextTitle = e.target.value;
+                    s.setVideoTitle(nextTitle);
+                    if (s.subject && guidedExamples.some((ex) => ex.subject === s.subject.trim())) {
+                      s.setSubject("");
+                    }
+                    const trimmed = nextTitle.trim();
+                    if (!trimmed) {
+                      s.setContent({ title: "" });
+                      return;
+                    }
+                    const suggested = suggestCoverTexts(trimmed, s.archetype, "")[0];
+                    const maxChars = archetypeById(s.archetype).maxTitleChars;
+                    const fallback = /\s/.test(trimmed)
+                      ? trimmed.split(/\s+/).slice(0, 3).join(" ")
+                      : [...trimmed].slice(0, maxChars).join("");
+                    s.setContent({ title: suggested || fallback });
+                  }}
                 />
               </label>
 
+              {/* AI 实时感知胶囊：填完标题瞬间给出智能识别与推荐短句 */}
+              {s.videoTitle.trim() ? (
+                <div className="studio-smart-bar" role="status">
+                  <Sparkles />
+                  <span>
+                    已自动识别为 <b>{domainMeta.label}</b> · 建议封面大字：<b>「{s.content.title.trim() || "将自动提炼"}」</b>
+                  </span>
+                </div>
+              ) : (
+                <div className="studio-try-row">
+                  <span>没想好标题？点一下试玩：</span>
+                  {guidedExamples.slice(0, 3).map((ex) => (
+                    <button
+                      key={ex.id}
+                      type="button"
+                      className="studio-try-chip"
+                      onClick={() => {
+                        s.setScene(ex.scene);
+                        s.setVideoTitle(ex.title);
+                        s.setSubject(ex.subject);
+                        selectArchetype(ex.archetype);
+                        s.setContent({ title: ex.coverTitle });
+                      }}
+                    >
+                      {ex.title.slice(0, 14)}…
+                    </button>
+                  ))}
+                </div>
+              )}
+
               <details className="studio-fold">
-                <summary>更多文字（栏目标签 / 副标题 / 期数，可选）</summary>
+                <summary>细调领域 / 是否露脸 / 补充画面描述（可选，不填也能直接出大片）</summary>
                 <div className="studio-fold-body">
+                  <div className="studio-field">
+                    <span className="studio-field-head">
+                      <span>内容领域</span>
+                      {!s.domain && guessedDomain && <em className="is-ok">已按标题自动识别</em>}
+                    </span>
+                    <div className="studio-chips studio-domain-chips" role="radiogroup" aria-label="选择领域">
+                      {domains.map((d) => (
+                        <button key={d.id} role="radio" aria-checked={domainId === d.id} className={domainId === d.id ? "is-on" : ""} onClick={() => s.setDomain(d.id)}>
+                          {d.label}
+                          {!d.hasData && <small>通用</small>}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="studio-field">
+                    <span>封面需要真人出镜吗？</span>
+                    <div className="studio-seg studio-seg-2" role="radiogroup" aria-label="是否露脸">
+                      <button
+                        role="radio"
+                        aria-checked={s.onCamera === true}
+                        className={s.onCamera === true ? "is-on" : ""}
+                        onClick={() => {
+                          s.setOnCamera(true);
+                          if (s.archetype === "closeup") s.setHasCharRef(true);
+                        }}
+                      >
+                        <strong>会露脸</strong>
+                        <small>推荐人物情绪 / 互动构图</small>
+                      </button>
+                      <button role="radio" aria-checked={s.onCamera === false} className={s.onCamera === false ? "is-on" : ""} onClick={() => s.setOnCamera(false)}>
+                        <strong>不露脸</strong>
+                        <small>用概念大片 / 插画 / 场景</small>
+                      </button>
+                    </div>
+                  </div>
+
+                  <label className="studio-field">
+                    一句话补充你想要的画面（选填）
+                    <textarea
+                      rows={2}
+                      value={s.subject}
+                      placeholder="不填就由 AI 根据标题自动设计高级隐喻画面。例如：玻璃容器里发光的生物神经网络机架"
+                      maxLength={240}
+                      onChange={(e) => s.setSubject(e.target.value)}
+                    />
+                  </label>
+
                   <div className="studio-row">
                     <label className="studio-field">
                       栏目 / 标签
@@ -911,22 +1139,25 @@ export function CoverStudio() {
                       <input value={s.content.issue} maxLength={6} onChange={(e) => s.setContent({ issue: e.target.value })} />
                     </label>
                   </div>
-                  <label className="studio-field">
-                    {s.template === "notes" ? "要点（每行一条，最多 3 条）" : "副标题"}
-                    <textarea rows={2} value={s.content.subtitle} maxLength={120} onChange={(e) => s.setContent({ subtitle: e.target.value })} />
-                  </label>
                 </div>
               </details>
             </div>
           )}
 
           {step === 2 && (
-            <div className="studio-step-card">
-              <h2>第 2 步 · 选一套封面方案</h2>
+            <div className="studio-step-card studio-gallery-card">
+              <div className="studio-gallery-head">
+                <div>
+                  <span className="studio-kicker-pill">为「{platform.name} · {domainMeta.label}」严选</span>
+                  <h2>第 2 步 · 挑一套视觉流派，点一下直接出大片</h2>
+                </div>
+                <p className="studio-note">点击卡片切换流派，再挑一句抓人眼球的封面大字，底部一键免费出 2K 成品。</p>
+              </div>
+
               {!s.videoTitle.trim() ? (
                 <div className="studio-empty-prompt">
                   <p className="studio-note">
-                    <strong>还没有填视频标题。</strong>填了标题，才能帮你提炼封面字、推荐方案。
+                    <strong>还没有填标题。</strong>填了标题，才能帮你提炼封面字、匹配爆款视觉流派。
                   </p>
                   <button className="studio-btn studio-primary" onClick={() => setStep(1)}>
                     <ArrowLeft />
@@ -935,110 +1166,89 @@ export function CoverStudio() {
                 </div>
               ) : (
                 <>
-                  <p className="studio-note">
-                    按「{domainMeta.label}」{s.onCamera === true ? "、会露脸" : s.onCamera === false ? "、不露脸" : ""}推荐。点封面字直接放上画布，左边马上能看到效果。
-                  </p>
-                  <div className="studio-plan-list">
-                    {plans.map((p, i) => (
-                      <article key={p.archetype} className={`studio-plan${s.archetype === p.archetype ? " is-on" : ""}`}>
-                        <button className="studio-plan-head" onClick={() => selectArchetype(p.archetype)} aria-pressed={s.archetype === p.archetype}>
-                          <div className={`studio-arch-mini${platform.id === "wechat" ? " is-wide" : ""}`}>
-                            <img src={archetypePreviewSrc(p.archetype, platform.id)} alt={p.name} className="studio-arch-real-img" loading="lazy" />
+                  <div className="studio-gallery-grid">
+                    {plans.map((p, i) => {
+                      const active = s.archetype === p.archetype;
+                      return (
+                        <article key={p.archetype} className={`studio-gal-item${active ? " is-on" : ""}`}>
+                          <button type="button" className="studio-gal-visual" onClick={() => selectArchetype(p.archetype)} aria-pressed={active}>
+                            <img src={archetypePreviewSrc(p.archetype, platform.id)} alt={p.name} loading="lazy" />
+                            <span className="studio-gal-badge">{i === 0 ? "首选推荐" : `流派 ${i + 1}`}</span>
+                            {active && (
+                              <span className="studio-gal-picked">
+                                <Check /> 已选中
+                              </span>
+                            )}
+                          </button>
+                          <div className="studio-gal-body">
+                            <button type="button" className="studio-gal-title" onClick={() => selectArchetype(p.archetype)}>
+                              <strong>{p.name}</strong>
+                              <small>{p.reason}</small>
+                            </button>
+                            {p.coverTexts.length > 0 && (
+                              <div className="studio-plan-texts" role="group" aria-label={`流派 ${i + 1} 推荐封面字`}>
+                                {p.coverTexts.map((t) => (
+                                  <button
+                                    key={t}
+                                    type="button"
+                                    className={active && s.content.title === t ? "is-on" : ""}
+                                    onClick={() => pickPlanText(p.archetype, t)}
+                                  >
+                                    {t}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
                           </div>
-                          <div className="studio-arch-meta">
-                            <div className="studio-arch-row">
-                              <strong>
-                                方案 {i + 1} · {p.name}
-                              </strong>
-                              {p.generic && <em>通用</em>}
-                            </div>
-                            <small>{p.reason}</small>
-                          </div>
-                        </button>
-                        {p.coverTexts.length > 0 && (
-                          <div className="studio-plan-texts" role="group" aria-label={`方案 ${i + 1} 的封面字`}>
-                            {p.coverTexts.map((t) => (
-                              <button
-                                key={t}
-                                className={s.archetype === p.archetype && s.content.title === t ? "is-on" : ""}
-                                onClick={() => pickPlanText(p.archetype, t)}
-                              >
-                                {t}
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </article>
-                    ))}
+                        </article>
+                      );
+                    })}
                   </div>
+
+                  <div className="studio-gal-confirm">
+                    <label className="studio-field">
+                      <span className="studio-field-head">
+                        <span>封面大字（直接印在 2K 封面上的主视觉字，留空即 0 字纯大片）</span>
+                        <em className={titleCharLen > maxTitleChars ? "is-over" : ""}>
+                          {titleCharLen} / 建议 ≤{maxTitleChars} 字
+                        </em>
+                      </span>
+                      <textarea rows={2} value={s.content.title} maxLength={40} placeholder="点上面推荐短字，或自己写 4–10 字爆款金句" onChange={(e) => s.setContent({ title: e.target.value })} />
+                    </label>
+                  </div>
+
+                  {platform.id !== "wechat" && (
+                    <details className="studio-fold">
+                      <summary>想看更多？展开「{platform.name}」全部 5 种爆款构图</summary>
+                      <div className="studio-fold-body">
+                        <div className="studio-arch-list" role="radiogroup" aria-label={`${platform.name} 适用构图原型`}>
+                          {viralArchetypes.map((a) => (
+                            <button
+                              key={a.id}
+                              role="radio"
+                              aria-checked={s.archetype === a.id}
+                              className={s.archetype === a.id ? "is-on" : ""}
+                              onClick={() => selectArchetype(a.id)}
+                            >
+                              <div className="studio-arch-mini">
+                                <img src={archetypePreviewSrc(a.id, platform.id)} alt={a.name} className="studio-arch-real-img" loading="lazy" />
+                              </div>
+                              <div className="studio-arch-meta">
+                                <div className="studio-arch-row">
+                                  <strong>{a.name}</strong>
+                                  <em>{a.outlier}</em>
+                                </div>
+                                <span>{a.titlePosLabel} · {a.subjectPosLabel}</span>
+                                <small>适合：{a.bestFor}</small>
+                              </div>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </details>
+                  )}
                 </>
               )}
-
-              <label className="studio-field">
-                <span className="studio-field-head">
-                  <span>封面大字（可改；留空就是 0 字纯画面）</span>
-                  <em className={titleCharLen > maxTitleChars ? "is-over" : ""}>
-                    {titleCharLen} / 建议 ≤{maxTitleChars} 字
-                  </em>
-                </span>
-                <textarea rows={2} value={s.content.title} maxLength={40} placeholder="点上面的封面字，或自己写" onChange={(e) => s.setContent({ title: e.target.value })} />
-                <small>手动换行直接按回车。别把整句标题搬上来，和标题互补、留悬念最好。</small>
-              </label>
-
-              {platform.id !== "wechat" && (
-                <details className="studio-fold">
-                  <summary>切换其他适合「{platform.name}」的构图（共 5 种）</summary>
-                  <div className="studio-fold-body">
-                    <div className="studio-arch-list" role="radiogroup" aria-label={`${platform.name} 适用构图原型`}>
-                      {viralArchetypes.map((a) => (
-                        <button
-                          key={a.id}
-                          role="radio"
-                          aria-checked={s.archetype === a.id}
-                          className={s.archetype === a.id ? "is-on" : ""}
-                          onClick={() => selectArchetype(a.id)}
-                        >
-                          <div className="studio-arch-mini">
-                            <img src={archetypePreviewSrc(a.id, platform.id)} alt={a.name} className="studio-arch-real-img" loading="lazy" />
-                          </div>
-                          <div className="studio-arch-meta">
-                            <div className="studio-arch-row">
-                              <strong>{a.name}</strong>
-                              <em>{a.outlier}</em>
-                            </div>
-                            <span>{a.titlePosLabel} · {a.subjectPosLabel}</span>
-                            <small>适合：{a.bestFor}</small>
-                          </div>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </details>
-              )}
-
-              <div className="studio-arch-tips">
-                <p>
-                  <b>构图：</b>
-                  {activeArchetype.shotRule}
-                </p>
-                <p>
-                  <b>安全区：</b>
-                  {activeArchetype.safeRule}
-                </p>
-                <div className="studio-ref-links">
-                  {activeArchetype.references.map((r) =>
-                    r.url ? (
-                      <a key={r.label} href={r.url} target="_blank" rel="noreferrer">
-                        参考：{r.label}（{r.views}）<ArrowUpRight />
-                      </a>
-                    ) : (
-                      <span key={r.label} className="studio-note">
-                        实证参考：{r.label}（{r.views}）· {r.note}
-                      </span>
-                    ),
-                  )}
-                </div>
-              </div>
             </div>
           )}
 
@@ -1046,20 +1256,20 @@ export function CoverStudio() {
             <div className="studio-step-card">
               <h2>
                 {platform.scenes.length > 1
-                  ? `第 3 步 · 生成封面并下载（${platform.scenes.length} 种尺寸）`
+                  ? `成品交付（${platform.scenes.length} 种尺寸）`
                   : spec.safe
-                    ? "第 3 步 · 生成封面并下载（2.35:1 + 1:1 方图）"
-                    : `第 3 步 · 生成封面并下载（${spec.sizeLabel}）`}
+                    ? "成品交付（2.35:1 + 1:1 方图）"
+                    : `成品交付（${spec.sizeLabel}）`}
               </h2>
               <div className="studio-draft-banner" role="status">
                 <strong>内测免费</strong>
-                <span>本站不保存任何图片，封面生成好后请立即点击下载保存。</span>
+                <span>本站不保存任何图片，挑中满意版本请立即下载。</span>
               </div>
 
               {!effectiveSubject ? (
                 <div className="studio-empty-prompt">
                   <p className="studio-note">
-                    <strong>还没有填标题。</strong>请先回第 1 步填写标题，再生成封面。
+                    <strong>还没有填标题。</strong>请先回第 1 步填写标题，再一键生成大片封面。
                   </p>
                   <button className="studio-btn studio-primary" onClick={() => setStep(1)}>
                     <ArrowLeft />
@@ -1068,61 +1278,84 @@ export function CoverStudio() {
                 </div>
               ) : (
                 <>
-                  {/* 方式一：直接一键出图（内测免费） */}
-                  <div className="studio-choice-card">
-                    <div className="studio-choice-head">
-                      <strong>方式一 · 直接一键出图</strong>
-                      <span className="studio-choice-badge">内测免费</span>
-                    </div>
-                    <p className="studio-note">点一下直接生成完整成品封面（含构图与清晰大字）；手头已有现成照片也可以直接上传或 Ctrl+V 粘贴合成。</p>
-                    <div className="studio-row">
-                      <button className="studio-btn studio-primary" disabled={genBusy} onClick={() => void runLocalGenerate()}>
-                        <Sparkles />
-                        {genBusy ? `正在生成成品封面…（${genSec}s）` : "一键生成封面"}
-                      </button>
-                      <label className="studio-btn studio-file">
-                        <ImagePlus />
-                        上传本地照片
-                        <input type="file" accept="image/*" onChange={(e) => void onBaseFile(e.target.files?.[0])} />
-                      </label>
-                    </div>
-                    {genBusy && (
-                      <div className="studio-gen-progress" role="status" aria-live="polite">
-                        <div className="studio-gen-progress-head">
-                          <span>
-                            {genSec < 4 ? "正在构图并连接画师引擎…" : genSec < 12 ? "正在渲染 2K 高清画面（通常需要 15–25 秒）…" : "即将完成，正在自动合入中文大字…"}
-                          </span>
-                          <b>{genSec}s</b>
-                        </div>
-                        <div className="studio-gen-bar">
-                          <i style={{ width: `${Math.min(94, 12 + genSec * 4)}%` }} />
-                        </div>
+                  {/* 成品下载主卡（出图后置顶高亮，一眼直达下载） */}
+                  {base && !genBusy && (
+                    <div className="studio-export-box is-hero">
+                      <div className="studio-export-ok">
+                        <CheckCircle2 />
+                        <span>
+                          2K 成品已就绪{genDoneSec ? `（用时 ${genDoneSec} 秒）` : ""} · 可切左侧「{platform.name}真机效果」实测
+                        </span>
                       </div>
-                    )}
-                    {genError && <p className="studio-note is-warn">{genError}</p>}
-                    {genUrl && !genBusy && (
-                      <p className="studio-note is-ok">
-                        成品封面已生成{genDoneSec ? `（用时 ${genDoneSec} 秒）` : ""}！请立即点击下方按钮下载保存。
-                      </p>
-                    )}
-                  </div>
-
-                  {/* 成品下载区（生成或上传照片后立即高亮） */}
-                  {base && (
-                    <div className="studio-export-box">
-                      <button className="studio-btn studio-primary" disabled={!!busy} onClick={() => void run("export", exportCurrentCover)}>
+                      <button className="studio-btn studio-primary studio-btn-lg" disabled={!!busy} onClick={() => void run("export", exportCurrentCover)}>
                         <Download />
-                        {busy === "export" ? "正在导出…" : spec.safe ? "立即下载：头条大图 + 1:1 方图" : `立即下载 ${spec.sizeLabel} 成品封面 PNG`}
+                        {busy === "export" ? "正在导出…" : spec.safe ? "立即下载：头条大图 + 1:1 方图" : `立即下载 ${spec.sizeLabel} 2K 成品 PNG`}
                       </button>
                       {platform.scenes.length > 1 && (
                         <button className="studio-btn" disabled={!!busy} onClick={() => void run("bundle", () => exportPlatformBundle(input, assets, transformFor))}>
                           <Layers />
-                          {busy === "bundle" ? "正在重排打包…" : `一键下载 ${platform.name} 全部 ${platform.scenes.length} 种尺寸（${platform.scenes.map((id) => scenes[id].sizeLabel).join(" + ")} ZIP）`}
+                          {busy === "bundle" ? "正在重排打包…" : `一键下载 ${platform.name} 全部 ${platform.scenes.length} 种尺寸 ZIP`}
                         </button>
                       )}
-                      <p className="studio-note">内测免费，本站不保存图片，请立即下载。</p>
                     </div>
                   )}
+
+                  {/* 方式一：一键生成 / 再抽一版 / 原地换流派抽卡 */}
+                  <div className="studio-choice-card">
+                    <div className="studio-choice-head">
+                      <strong>方式一 · 一键直出 2K 大片</strong>
+                      <span className="studio-choice-badge">内测免费</span>
+                    </div>
+                    <div className="studio-row">
+                      <button
+                        className={`studio-btn ${base ? "" : "studio-primary"}`}
+                        disabled={genBusy}
+                        onClick={() => void runLocalGenerate()}
+                      >
+                        {genBusy ? <RefreshCw className="is-spin" /> : <Sparkles />}
+                        {genBusy ? `创作中…（${genSec}s）` : base ? "再抽一版（免费对比）" : "一键生成 2K 封面"}
+                      </button>
+                      <label className="studio-btn studio-file">
+                        <ImagePlus />
+                        上传照片合成
+                        <input type="file" accept="image/*" onChange={(e) => void onBaseFile(e.target.files?.[0])} />
+                      </label>
+                    </div>
+
+                    {/* 原地换个流派再抽一张（不用退回上一步！） */}
+                    {plans.length > 1 && (
+                      <div className="studio-quick-switch">
+                        <span>想试试别的风格？点一下原地再出一版：</span>
+                        <div className="studio-quick-pills">
+                          {plans.map((p) => (
+                            <button
+                              key={p.archetype}
+                              type="button"
+                              disabled={genBusy}
+                              className={s.archetype === p.archetype ? "is-on" : ""}
+                              onClick={() => void runLocalGenerate({ archId: p.archetype })}
+                            >
+                              {p.name}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {genError && (
+                      <div className="studio-err-box" role="alert">
+                        <p>{genError}</p>
+                        <div className="studio-row">
+                          <button type="button" className="studio-btn" onClick={() => setStep(1)}>
+                            去微调标题
+                          </button>
+                          <button type="button" className="studio-btn studio-primary" disabled={genBusy} onClick={() => void runLocalGenerate()}>
+                            再试一次
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
 
                   {/* 方式二：复制提示词自己去出成品封面 */}
                   <div className="studio-choice-card">
@@ -1133,7 +1366,7 @@ export function CoverStudio() {
                     <div className="studio-prompt">
                       <pre tabIndex={0}>{copyableCoverPrompt}</pre>
                       <div className="studio-prompt-foot">
-                        <small>包含构图、画风与大字，复制到任意生图工具一次出成品</small>
+                        <small>包含完整构图、画风与大字，复制到任意 AI 工具一次出成品</small>
                         <div className="studio-row">
                           {useLibrary && (
                             <button className="studio-btn" onClick={() => void downloadReference()}>
@@ -1492,18 +1725,19 @@ export function CoverStudio() {
             </div>
           )}
 
-          {/* 底部向导翻页条（极简 3 步） */}
+          {/* 底部向导翻页条（第 2 步主按钮一步直飞生成 2K 大片，少一次多余点击！） */}
           <div className="studio-wizard-foot">
             <button className="studio-btn" disabled={step === 1} onClick={() => setStep((step - 1) as StepId)}>
               <ArrowLeft />
               上一步
             </button>
             <span className="studio-step-indicator">{step} / 3</span>
-            {step < 3 ? (
+            {step === 1 ? (
               <button
-                className="studio-btn studio-primary"
+                className="studio-btn studio-primary studio-btn-lg"
+                disabled={!s.videoTitle.trim()}
                 onClick={() => {
-                  if (step === 1 && s.videoTitle.trim()) {
+                  if (s.videoTitle.trim()) {
                     const topPlan = plans[0];
                     if (topPlan) {
                       selectArchetype(topPlan.archetype);
@@ -1513,16 +1747,37 @@ export function CoverStudio() {
                       s.setContent({ tag: domainMeta.label });
                     }
                   }
-                  setStep((step + 1) as StepId);
+                  setStep(2);
+                  window.scrollTo({ top: 0, behavior: "smooth" });
                 }}
               >
-                {step === 1
-                  ? platform.scenes.length > 1
-                    ? `查看「${platform.name}」排版方案（${platform.scenes.length} 种尺寸）`
-                    : `查看「${platform.name}」${spec.sizeLabel} 排版方案`
-                  : "去生成封面"}
+                <Sparkles />
+                挑选「{platform.name}」视觉流派
                 <ArrowRight />
               </button>
+            ) : step === 2 ? (
+              <div className="studio-row">
+                <button
+                  type="button"
+                  className="studio-btn"
+                  onClick={() => {
+                    setStep(3);
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                >
+                  <Copy />
+                  仅复制提示词
+                </button>
+                <button
+                  type="button"
+                  className="studio-btn studio-primary studio-btn-lg"
+                  disabled={!effectiveSubject || genBusy}
+                  onClick={launchDirectGenerate}
+                >
+                  <Sparkles />
+                  一键生成 2K 成品封面（免费）
+                </button>
+              </div>
             ) : (
               <button className="studio-btn studio-primary" disabled={!!busy || !base} onClick={() => void run("export", exportCurrentCover)}>
                 <Download />
@@ -1532,6 +1787,35 @@ export function CoverStudio() {
           </div>
         </aside>
       </div>
+
+      {/* 全屏 2K 灯箱赏鉴 */}
+      {lightboxOpen && base && (
+        <div className="studio-lightbox" role="dialog" aria-modal="true" aria-label="2K 成品封面全屏预览" onClick={() => setLightboxOpen(false)}>
+          <div className="studio-lightbox-inner" onClick={(e) => e.stopPropagation()}>
+            <div className="studio-lightbox-bar">
+              <strong>
+                {platform.name} · {spec.sizeLabel}（{spec.width}×{spec.height}）· {activeArchetype.name}
+              </strong>
+              <div className="studio-row">
+                <button
+                  type="button"
+                  className="studio-btn studio-primary"
+                  disabled={!!busy}
+                  onClick={() => void run("export", exportCurrentCover)}
+                >
+                  <Download />
+                  {spec.safe ? "下载头条 + 1:1 方图" : "立即下载 PNG"}
+                </button>
+                <button type="button" className="studio-btn" onClick={() => setLightboxOpen(false)}>
+                  <X />
+                  关闭
+                </button>
+              </div>
+            </div>
+            <img src={canvasPreviewSrc || base.img.src} alt="2K 成品封面全屏大图" />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

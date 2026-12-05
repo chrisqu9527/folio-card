@@ -27,6 +27,42 @@ const ALLOWED_FREE_MODELS = new Map([
   ["seedream_5.0_flash", "high_aes_general_v50_flash"],
 ]);
 
+/** 使用本机 ffmpeg 将超大 PNG 毫秒级转为高画质 WebP（体积缩小 10-15 倍，肉眼无损），失败则回退原图。 */
+function compressToWebp(inputPath) {
+  return new Promise((resolve) => {
+    const outPath = inputPath.replace(/\.[^.]+$/, ".webp");
+    execFile(
+      "ffmpeg",
+      ["-y", "-i", inputPath, "-c:v", "libwebp", "-quality", "90", "-compression_level", "4", outPath],
+      { windowsHide: true, timeout: 15000 },
+      (err) => {
+        if (!err && fs.existsSync(outPath) && fs.statSync(outPath).size > 4096) {
+          resolve({ filePath: outPath, mime: "image/webp" });
+        } else {
+          const ext = path.extname(inputPath).toLowerCase();
+          const mime = ext === ".webp" ? "image/webp" : ext === ".jpg" || ext === ".jpeg" ? "image/jpeg" : "image/png";
+          resolve({ filePath: inputPath, mime });
+        }
+      },
+    );
+  });
+}
+
+/** 将底层即梦错误转译为普通创作者看得懂的友好提示。 */
+function humanizeDreaminaError(raw) {
+  const msg = String(raw || "");
+  if (/could not be completed|safety|policy|sensitive|audit|违规|审核/i.test(msg)) {
+    return "标题或画面描述中的部分词汇触发了安全审核（例如“赌博/Gamble/暴力”等），微调一下用词再点重试即可。";
+  }
+  if (/timeout|timed out|ETIMEDOUT/i.test(msg)) {
+    return "生图引擎排队超时，请稍等几秒再试一次。";
+  }
+  if (/credit|积分/i.test(msg)) {
+    return "当前免费额度暂时繁忙，请稍后再试，或先复制提示词自己出图。";
+  }
+  return msg || "生图服务暂时开小差了，请稍后重试。";
+}
+
 /** 运行 dreamina-canvas CLI 并解析 JSON 输出。 */
 function runDreamina(args) {
   return new Promise((resolve, reject) => {
@@ -45,12 +81,12 @@ function runDreamina(args) {
         }
         if (err) {
           const msg = parsed?.error?.message || parsed?.error?.diagnostics?.[0]?.detail || stderr || err.message;
-          reject(new Error(`即梦 CLI 调用失败：${msg}`));
+          reject(new Error(humanizeDreaminaError(msg)));
           return;
         }
         if (parsed && parsed.ok === false) {
           const msg = parsed.error?.message || parsed.error?.diagnostics?.[0]?.detail || "未知错误";
-          reject(new Error(`即梦返回错误：${msg}`));
+          reject(new Error(humanizeDreaminaError(msg)));
           return;
         }
         resolve(parsed ?? { raw: text });
@@ -195,20 +231,23 @@ async function handleGenerate(body) {
     throw new Error("即梦已完成任务，但未在节点数据中解析出成品 resourceId");
   }
 
-  // 下载成品图到临时目录并转成 base64 返回给前端画布
+  // 下载成品图到临时目录，毫秒级无损感转为 WebP（体积缩小 10-15 倍），极速回传前端
   const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "folio-out-"));
   try {
     await runDreamina(["resource", "download", resultResId, "--project-id", PROJECT_ID, "-o", outDir]);
     const files = fs.readdirSync(outDir).filter((f) => /\.(png|jpe?g|webp)$/i.test(f));
     if (!files.length) throw new Error("成品图下载目录为空");
-    const imgBuf = fs.readFileSync(path.join(outDir, files[0]));
-    console.log(`[dreamina-bridge] 出图成功 file=${files[0]} bytes=${imgBuf.length}`);
+    const rawPath = path.join(outDir, files[0]);
+    const rawSize = fs.statSync(rawPath).size;
+    const { filePath, mime } = await compressToWebp(rawPath);
+    const imgBuf = fs.readFileSync(filePath);
+    console.log(`[dreamina-bridge] 出图成功 file=${files[0]} raw=${rawSize}B -> webp=${imgBuf.length}B (${Math.round((imgBuf.length / rawSize) * 100)}%)`);
     return {
       created: Math.floor(Date.now() / 1000),
       model,
       mode,
       ratio,
-      data: [{ b64_json: imgBuf.toString("base64") }],
+      data: [{ b64_json: imgBuf.toString("base64"), mime }],
     };
   } finally {
     fs.rmSync(outDir, { recursive: true, force: true });

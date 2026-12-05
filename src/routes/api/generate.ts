@@ -57,12 +57,16 @@ export const Route = createFileRoute("/api/generate")({
             body: JSON.stringify(payload),
           });
           const text = await upstream.text();
+          // 拦截上游偶发的非 JSON 错误页（例如隧道短暂抖动返回 HTML 502）
+          if (!text.trim().startsWith("{")) {
+            return jsonResp({ error: { message: "生图引擎短暂繁忙，请再点一次「重新生成」。" } }, 502);
+          }
           return new Response(text, {
             status: upstream.status,
             headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
           });
         } catch {
-          return jsonResp({ error: { message: "生图引擎当前未在线，请稍后重试或使用「方式二：复制提示词」。" } }, 502);
+          return jsonResp({ error: { message: "生图引擎当前未在线，请稍后重试或使用「复制提示词自己出图」。" } }, 502);
         }
       },
     },
