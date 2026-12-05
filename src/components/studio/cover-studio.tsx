@@ -23,7 +23,7 @@ import { loadLocalAsset, saveLocalAsset } from "@/lib/studio/local-cache";
 import { defaultContent, templateList, palettes } from "@/lib/studio/defaults";
 import { fontList } from "@/lib/studio/fonts";
 import { platformList, platformOf, scenes } from "@/lib/studio/sizes";
-import { archetypeById, viralArchetypes, wechatArchetypes, type ArchetypeId } from "@/lib/studio/archetypes";
+import { archetypeById, viralArchetypes, type ArchetypeId } from "@/lib/studio/archetypes";
 import { auditCover, type CoverAudit } from "@/lib/studio/audit";
 import { buildBasePrompt, buildDirectCoverPrompt, styleOptions } from "@/lib/studio/prompt";
 import { buildLibraryPrompt } from "@/lib/studio/library";
@@ -48,6 +48,32 @@ const WIZARD_STEPS = [
   { id: 3, label: "3 · 画底图" },
   { id: 4, label: "4 · 调图导出" },
 ] as const;
+
+/** 每个构图原型对应的「按真爆款版式重做、人物全换掉」的 2K 原创示范图（替代抽象几何线框，一眼看懂成品感）。 */
+function archetypePreviewSrc(archId: ArchetypeId, platformId: string): string {
+  switch (archId) {
+    case "wx-editorial":
+      return "/showcase/wechat-douyin-cli.webp";
+    case "wx-interact":
+      return "/showcase/wechat-interact.webp";
+    case "wx-polaroid":
+      return "/showcase/wechat-polaroid.webp";
+    case "closeup":
+      return "/showcase/bili-doc.webp";
+    case "spectacle":
+      return "/showcase/bili-yueyanglou.webp";
+    case "evidence":
+      return "/showcase/bili-science.webp";
+    case "split50":
+      return "/showcase/bili-politics.webp";
+    case "typography":
+      if (platformId === "xhs") return "/showcase/xhs-ai-24m.webp";
+      if (platformId === "douyin" || platformId === "channels") return "/showcase/douyin-effort.webp";
+      return "/showcase/bili-tech.webp";
+    default:
+      return "/showcase/bili-yueyanglou.webp";
+  }
+}
 
 type StepId = (typeof WIZARD_STEPS)[number]["id"];
 
@@ -584,20 +610,24 @@ export function CoverStudio() {
                 <input type="checkbox" checked={showSafe} onChange={(e) => setShowSafe(e.target.checked)} />
                 安全区
               </label>
-              <button className={`studio-btn${base ? " studio-primary" : ""}`} disabled={!!busy} onClick={() => void run("export", () => exportCover(input, assets))}>
-                <Download />
-                {busy === "export" ? "导出中…" : "下载 PNG"}
-              </button>
-              {platform.scenes.length > 1 && (
-                <button
-                  className="studio-btn"
-                  disabled={!!busy}
-                  title="一套设计，代码自动重排出本平台所有尺寸并打包 ZIP"
-                  onClick={() => void run("bundle", () => exportPlatformBundle(input, assets, transformFor))}
-                >
-                  <Layers />
-                  {busy === "bundle" ? "打包中…" : `全尺寸 ZIP（${platform.scenes.length}张）`}
-                </button>
+              {step === 4 && (
+                <>
+                  <button className={`studio-btn${base ? " studio-primary" : ""}`} disabled={!!busy} onClick={() => void run("export", () => exportCover(input, assets))}>
+                    <Download />
+                    {busy === "export" ? "导出中…" : "下载 PNG"}
+                  </button>
+                  {platform.scenes.length > 1 && (
+                    <button
+                      className="studio-btn"
+                      disabled={!!busy}
+                      title="一套设计，代码自动重排出本平台所有尺寸并打包 ZIP"
+                      onClick={() => void run("bundle", () => exportPlatformBundle(input, assets, transformFor))}
+                    >
+                      <Layers />
+                      {busy === "bundle" ? "打包中…" : `全尺寸 ZIP（${platform.scenes.length}张）`}
+                    </button>
+                  )}
+                </>
               )}
             </div>
           </div>
@@ -831,8 +861,8 @@ export function CoverStudio() {
                     {plans.map((p, i) => (
                       <article key={p.archetype} className={`studio-plan${s.archetype === p.archetype ? " is-on" : ""}`}>
                         <button className="studio-plan-head" onClick={() => selectArchetype(p.archetype)} aria-pressed={s.archetype === p.archetype}>
-                          <div className="studio-arch-mini">
-                            <ArchetypeDiagram archetype={p.archetype} showSafe={false} />
+                          <div className={`studio-arch-mini${platform.id === "wechat" ? " is-wide" : ""}`}>
+                            <img src={archetypePreviewSrc(p.archetype, platform.id)} alt={p.name} className="studio-arch-real-img" loading="lazy" />
                           </div>
                           <div className="studio-arch-meta">
                             <div className="studio-arch-row">
@@ -874,34 +904,36 @@ export function CoverStudio() {
                 <small>手动换行直接按回车。别把整句标题搬上来，和标题互补、留悬念最好。</small>
               </label>
 
-              <details className="studio-fold">
-                <summary>{platform.id === "wechat" ? "看公众号 3 大实证流派与全部构图" : "看全部 5 种构图"}</summary>
-                <div className="studio-fold-body">
-              <div className="studio-arch-list" role="radiogroup" aria-label={platform.id === "wechat" ? "公众号实证构图流派" : "5 大爆款构图原型"}>
-                {(platform.id === "wechat" ? [...wechatArchetypes, ...viralArchetypes] : viralArchetypes).map((a) => (
-                  <button
-                    key={a.id}
-                    role="radio"
-                    aria-checked={s.archetype === a.id}
-                    className={s.archetype === a.id ? "is-on" : ""}
-                    onClick={() => selectArchetype(a.id)}
-                  >
-                    <div className="studio-arch-mini">
-                      <ArchetypeDiagram archetype={a.id} showSafe={false} />
+              {platform.id !== "wechat" && (
+                <details className="studio-fold">
+                  <summary>切换其他适合「{platform.name}」的构图（共 5 种）</summary>
+                  <div className="studio-fold-body">
+                    <div className="studio-arch-list" role="radiogroup" aria-label={`${platform.name} 适用构图原型`}>
+                      {viralArchetypes.map((a) => (
+                        <button
+                          key={a.id}
+                          role="radio"
+                          aria-checked={s.archetype === a.id}
+                          className={s.archetype === a.id ? "is-on" : ""}
+                          onClick={() => selectArchetype(a.id)}
+                        >
+                          <div className="studio-arch-mini">
+                            <img src={archetypePreviewSrc(a.id, platform.id)} alt={a.name} className="studio-arch-real-img" loading="lazy" />
+                          </div>
+                          <div className="studio-arch-meta">
+                            <div className="studio-arch-row">
+                              <strong>{a.name}</strong>
+                              <em>{a.outlier}</em>
+                            </div>
+                            <span>{a.titlePosLabel} · {a.subjectPosLabel}</span>
+                            <small>适合：{a.bestFor}</small>
+                          </div>
+                        </button>
+                      ))}
                     </div>
-                    <div className="studio-arch-meta">
-                      <div className="studio-arch-row">
-                        <strong>{a.name}</strong>
-                        <em>{a.outlier}</em>
-                      </div>
-                      <span>{a.titlePosLabel} · {a.subjectPosLabel}</span>
-                      <small>适合：{a.bestFor}</small>
-                    </div>
-                  </button>
-                ))}
-              </div>
-                </div>
-              </details>
+                  </div>
+                </details>
+              )}
 
               <div className="studio-arch-tips">
                 <p>

@@ -2029,7 +2029,17 @@
   aspect-ratio: 16 / 9;
   border-radius: 7px;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #0d1016;
+}
+.studio-arch-mini.is-wide {
+  aspect-ratio: 2.35 / 1;
+}
+.studio-arch-real-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 .studio-arch-meta {
   display: grid;
