@@ -226,13 +226,13 @@ export function buildDirectCoverPrompt({
     : `画风质感：${cleanStyle}。`;
 
   const lines = [
-    `画面主题：${story}。`,
-    arch ? `构图骨架：${arch.modelPrompt}。` : `平台视觉调性：${platform.tone}。`,
+    `核心主题（必须100%围绕此主题具象化最具冲击力的画面主体、道具与视觉隐喻，绝不画无关的空房间或通用办公桌）：${story}。`,
+    arch ? `构图与设计语言：${arch.modelPrompt}。` : `平台视觉调性：${platform.tone}。`,
     styleLine,
     charLine,
     titleHint
-      ? `画面文字：在画面安全留白区排版清晰醒目的简体中文大字「${titleHint}」，字体粗壮锐利，全图文字不超过两种颜色，背景复杂处用柔和暗角托底，无错别字、无多余乱码文字。`
-      : `画面文字：不加或仅在留白区放一句 4 到 6 字极简高对比中文短标题，避免长句和杂乱小字。`,
+      ? `海报级大字排版：在画面视觉留白区以电影海报或一线设计杂志水准排版醒目主标题「${titleHint}」，字号大气、笔画粗壮锐利、与画面光影色彩自然融合，高对比易读，无错别字、无多余杂乱小字。`
+      : `画面文字：不加或仅在留白区放一句 4 到 6 字极简高对比短标题，避免长句和杂乱小字。`,
     `画幅比例：只生成一张 ${orientHint}（${sp.width}×${sp.height}）。`,
     `安全区要求：${arch ? arch.safeRule : platform.designRule}。`,
     ANTI_SLOP_RULE,

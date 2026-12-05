@@ -25,6 +25,7 @@ import { fontList } from "@/lib/studio/fonts";
 import { platformList, platformOf, scenes } from "@/lib/studio/sizes";
 import { archetypeById, viralArchetypes, type ArchetypeId } from "@/lib/studio/archetypes";
 import { auditCover, type CoverAudit } from "@/lib/studio/audit";
+import { guidedExamples } from "@/lib/studio/cases";
 import { buildBasePrompt, buildDirectCoverPrompt, styleOptions } from "@/lib/studio/prompt";
 import { buildLibraryPrompt } from "@/lib/studio/library";
 import { domainById, domains, guessDomain, suggestCoverTexts, suggestPlans, type DomainId } from "@/lib/studio/suggest";
@@ -32,7 +33,7 @@ import { dominantColor, imageTone, renderCover, type BaseTransform } from "@/lib
 import { download, ensureFonts, exportBatch, exportCover, exportPlatformBundle, layoutWithCanvas } from "@/lib/studio/export";
 import { LibraryPicker, entryByNo, libraryImages, picksFor } from "@/components/studio/library-picker";
 import { ArchetypeDiagram } from "@/components/studio/archetype-diagram";
-import type { LayoutInput, Tone } from "@/lib/studio/model";
+import type { LayoutInput, SceneId, Tone } from "@/lib/studio/model";
 
 const DEFAULT_TRANSFORM: BaseTransform = { scale: 1, offsetX: 0, offsetY: 0 };
 
@@ -40,6 +41,45 @@ interface LoadedImage {
   img: HTMLImageElement;
   tone: Tone;
   name: string;
+  /** true 表示 AI 一步直出的完整成品封面，画布与导出直接满幅呈现，不再覆盖 Canvas 色块或重复排字。 */
+  direct?: boolean;
+}
+
+/** 满幅 cover 渲染（用于 AI 一步直出的完整成品封面，保留全部光影与海报设计感）。 */
+function renderDirectArtwork(canvas: HTMLCanvasElement, img: HTMLImageElement, width: number, height: number, t: BaseTransform) {
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  ctx.clearRect(0, 0, width, height);
+  const scale = Math.max(width / img.naturalWidth, height / img.naturalHeight) * Math.max(1, t.scale);
+  const dw = img.naturalWidth * scale;
+  const dh = img.naturalHeight * scale;
+  const dx = -((dw - width) * (t.offsetX + 1)) / 2;
+  const dy = -((dh - height) * (t.offsetY + 1)) / 2;
+  ctx.drawImage(img, dx, dy, dw, dh);
+}
+
+/** 导出 AI 一步直出成品（支持公众号同步裁出 1:1 转发方图）。 */
+async function exportDirectArtwork(img: HTMLImageElement, sceneId: SceneId, title: string, t: BaseTransform) {
+  const sp = scenes[sceneId];
+  const canvas = document.createElement("canvas");
+  renderDirectArtwork(canvas, img, sp.width, sp.height, t);
+  const baseName = (title.trim() || "FOLIO-封面").replace(/[\\/:*?"<>|\s]+/g, "-").slice(0, 28);
+  const blob = await new Promise<Blob>((resolve, reject) =>
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("导出图片失败"))), "image/png"),
+  );
+  download(blob, `${baseName}-${sp.sizeLabel.replace(":", "x")}.png`);
+  if (sp.safe) {
+    const sq = document.createElement("canvas");
+    sq.width = sp.safe.w;
+    sq.height = sp.safe.h;
+    sq.getContext("2d")!.drawImage(canvas, sp.safe.x, sp.safe.y, sp.safe.w, sp.safe.h, 0, 0, sp.safe.w, sp.safe.h);
+    const sqBlob = await new Promise<Blob>((resolve, reject) =>
+      sq.toBlob((b) => (b ? resolve(b) : reject(new Error("导出方图失败"))), "image/png"),
+    );
+    download(sqBlob, `${baseName}-1x1方图.png`);
+  }
 }
 
 const WIZARD_STEPS = [
@@ -369,7 +409,7 @@ export function CoverStudio() {
     try {
       const size = spec.orientation === "portrait" ? "1024x1536" : "1536x1024";
       const payload: Record<string, unknown> = {
-        prompt: internalBasePrompt,
+        prompt: copyableCoverPrompt,
         size,
         ratio: spec.sizeLabel,
       };
@@ -387,8 +427,8 @@ export function CoverStudio() {
       const src = first?.b64_json ? `data:image/png;base64,${first.b64_json}` : first?.url;
       if (!src) throw new Error("未收到生成的图片，请稍后重试");
       const img = await loadImage(src);
-      setBase({ img, tone: imageTone(img), name: "AI 生成底图" });
-      void saveLocalAsset("base", { src, name: "AI 生成底图" });
+      setBase({ img, tone: imageTone(img), name: "AI 直出成品封面", direct: true });
+      void saveLocalAsset("base", { src, name: "AI 直出成品封面", direct: true });
       setTransforms({});
       setGenUrl(src);
       setGenDoneSec(Math.max(1, Math.round((Date.now() - startedAt) / 1000)));
@@ -434,7 +474,11 @@ export function CoverStudio() {
     const paint = () => {
       if (!canvasRef.current) return;
       const layout = layoutWithCanvas(input);
-      renderCover(canvasRef.current, layout, assets);
+      if (base?.direct) {
+        renderDirectArtwork(canvasRef.current, base.img, spec.width, spec.height, transform);
+      } else {
+        renderCover(canvasRef.current, layout, assets);
+      }
       const measuredLum = sampleTitleBgLuminance(layout, assets);
       setAudit(auditCover(input, layout, s.archetype, measuredLum));
       const sq = squareRef.current;
@@ -456,8 +500,13 @@ export function CoverStudio() {
         for (const sid of platform.scenes) {
           const el = multiRefs.current[sid];
           if (!el) continue;
-          const mLayout = layoutWithCanvas({ ...input, scene: sid });
-          renderCover(el, mLayout, { ...assets, transform: transformFor(sid) });
+          if (base?.direct) {
+            const sc = scenes[sid];
+            renderDirectArtwork(el, base.img, sc.width, sc.height, transformFor(sid));
+          } else {
+            const mLayout = layoutWithCanvas({ ...input, scene: sid });
+            renderCover(el, mLayout, { ...assets, transform: transformFor(sid) });
+          }
         }
       }
     };
@@ -494,7 +543,7 @@ export function CoverStudio() {
       if (alive && cachedBase?.src) {
         try {
           const img = await loadImage(cachedBase.src);
-          if (alive) setBase({ img, tone: imageTone(img), name: cachedBase.name });
+          if (alive) setBase({ img, tone: imageTone(img), name: cachedBase.name, direct: cachedBase.direct });
         } catch {
           void saveLocalAsset("base", null);
         }
@@ -547,6 +596,15 @@ export function CoverStudio() {
     } catch (err) {
       setError((err as Error).message);
     }
+  }
+
+  /** 统一导出当前封面：AI 一步直出成品走满幅高清导出，本地照片合成走 Canvas 排字导出。 */
+  async function exportCurrentCover() {
+    if (base?.direct) {
+      await exportDirectArtwork(base.img, spec.id, s.content.title || s.videoTitle, transform);
+      return;
+    }
+    await exportCover(input, assets);
   }
 
   async function run(label: string, fn: () => Promise<void>) {
@@ -619,7 +677,7 @@ export function CoverStudio() {
               </label>
               {step === 3 && !!base && (
                 <>
-                  <button className="studio-btn studio-primary" disabled={!!busy} onClick={() => void run("export", () => exportCover(input, assets))}>
+                  <button className="studio-btn studio-primary" disabled={!!busy} onClick={() => void run("export", exportCurrentCover)}>
                     <Download />
                     {busy === "export" ? "导出中…" : "下载 PNG"}
                   </button>
@@ -737,12 +795,16 @@ export function CoverStudio() {
                   onChange={(e) => {
                     const nextTitle = e.target.value;
                     s.setVideoTitle(nextTitle);
+                    // 如果“一句话说画面”还残留着旧试玩例子的默认文案，输入新标题时自动清空，避免串题！
+                    if (s.subject && guidedExamples.some((ex) => ex.subject === s.subject.trim())) {
+                      s.setSubject("");
+                    }
                     const trimmed = nextTitle.trim();
                     if (!trimmed) {
                       s.setContent({ title: "" });
                       return;
                     }
-                    const suggested = suggestCoverTexts(trimmed, s.archetype, s.subject)[0];
+                    const suggested = suggestCoverTexts(trimmed, s.archetype, "")[0];
                     const maxChars = archetypeById(s.archetype).maxTitleChars;
                     // 英文或含空格标题按完整单词截取，避免把单词劈成 "The 25-W" 这种半截词。
                     const fallback = /\s/.test(trimmed)
@@ -1048,7 +1110,7 @@ export function CoverStudio() {
                   {/* 成品下载区（生成或上传照片后立即高亮） */}
                   {base && (
                     <div className="studio-export-box">
-                      <button className="studio-btn studio-primary" disabled={!!busy} onClick={() => void run("export", () => exportCover(input, assets))}>
+                      <button className="studio-btn studio-primary" disabled={!!busy} onClick={() => void run("export", exportCurrentCover)}>
                         <Download />
                         {busy === "export" ? "正在导出…" : spec.safe ? "立即下载：头条大图 + 1:1 方图" : `立即下载 ${spec.sizeLabel} 成品封面 PNG`}
                       </button>
@@ -1462,7 +1524,7 @@ export function CoverStudio() {
                 <ArrowRight />
               </button>
             ) : (
-              <button className="studio-btn studio-primary" disabled={!!busy || !base} onClick={() => void run("export", () => exportCover(input, assets))}>
+              <button className="studio-btn studio-primary" disabled={!!busy || !base} onClick={() => void run("export", exportCurrentCover)}>
                 <Download />
                 {base ? "立即下载封面" : "请先生成封面"}
               </button>

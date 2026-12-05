@@ -9,6 +9,8 @@ const STORE_NAME = "assets";
 export interface CachedAsset {
   src: string;
   name: string;
+  /** true 表示 AI 一步直出的完整设计感成品封面（满幅渲染，不再叠加 Canvas 模板色块与重复文字）。 */
+  direct?: boolean;
 }
 
 function openDb(): Promise<IDBDatabase> {
