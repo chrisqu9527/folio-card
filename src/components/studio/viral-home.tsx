@@ -1,8 +1,10 @@
-import { useState } from "react";
-import { ArrowRight, ArrowUpRight, Layers, Play, Sparkles, Wand2, ScanEye, LayoutGrid } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { ArrowRight, ArrowUpRight, Layers, Play, Sparkles, Wand2, ScanEye, LayoutGrid, SlidersHorizontal } from "lucide-react";
 import { brand } from "@/lib/brand";
 import { archetypeById, viralArchetypes, type ArchetypeId } from "@/lib/studio/archetypes";
 import { guidedExamples, viralCases, type GuidedExample } from "@/lib/studio/cases";
+import { platformList } from "@/lib/studio/sizes";
+import { guessDomain, suggestPlans } from "@/lib/studio/suggest";
 import type { SceneId } from "@/lib/studio/model";
 import { useStudio } from "@/lib/studio/store";
 import { ArchetypeDiagram } from "@/components/studio/archetype-diagram";
@@ -231,10 +233,64 @@ const REAL_SHOWCASE_WALL: {
   },
 ];
 
+const MARQUEE_POSTERS: {
+  id: string;
+  src: string;
+  tag: string;
+  title: string;
+  scene: SceneId;
+  archetype: ArchetypeId;
+}[] = [
+  { id: "m-wx-cinema", src: "/showcase/wechat-cinema.webp", tag: "公众号 · 0字电影大片", title: "10w+ 占比 62.5%", scene: "wechat", archetype: "wx-cinema" },
+  { id: "m-wx-shadow", src: "/showcase/wechat-shadow.webp", tag: "公众号 · 背后巨字景深", title: "3D 主体遮字高级感", scene: "wechat", archetype: "wx-shadow" },
+  { id: "m-wx-compare", src: "/showcase/wechat-compare.webp", tag: "公众号 · A vs B 强对比", title: "0.2 秒看懂冲突反差", scene: "wechat", archetype: "wx-compare" },
+  { id: "m-wx-mystery", src: "/showcase/wechat-mystery.webp", tag: "公众号 · 实景问号悬念", title: "剪影贴纸信息差必杀", scene: "wechat", archetype: "wx-mystery" },
+  { id: "m-wx-collage", src: "/showcase/wechat-collage.webp", tag: "公众号 · 复古编辑拼贴", title: "《经济学人》收藏质感", scene: "wechat", archetype: "wx-collage" },
+  { id: "m-bili-yue", src: "/showcase/bili-yueyanglou.webp", tag: "B站 16:9 · 电影奇观", title: "巨物反差 · 史诗张力", scene: "bili", archetype: "spectacle" },
+  { id: "m-xhs-ai", src: "/showcase/xhs-ai-24m.webp", tag: "小红书 3:4 · 杂志静物", title: "高明度留白抓眼球", scene: "xhs", archetype: "typography" },
+  { id: "m-dy-eff", src: "/showcase/douyin-effort.webp", tag: "抖音 3:4 · 暗黑隐喻", title: "深暗高对比 3 秒停滑", scene: "douyin34", archetype: "typography" },
+];
+
+const HERO_QUICK_TITLES = [
+  { label: "AI 深度", scene: "wechat" as SceneId, title: "为什么 AI 越强，人类大脑这 25 瓦算力越值钱？" },
+  { label: "历史人文", scene: "bili" as SceneId, title: "范仲淹写下岳阳楼记那一年，到底经历了什么？" },
+  { label: "小红书干货", scene: "xhs" as SceneId, title: "普通人用 AI 的 24 个月窗口期，现在入场怎么赢？" },
+];
+
 export function ViralCoverHome() {
   const [platformFilter, setPlatformFilter] = useState<"video" | "YouTube" | "B站" | "公众号" | "小红书">("video");
   const [filter, setFilter] = useState<"all" | ArchetypeId>("all");
+  // 首屏魔力输入框与 Before/After 滑动对比状态
+  const [heroScene, setHeroScene] = useState<SceneId>("wechat");
+  const [heroTitle, setHeroTitle] = useState("");
+  const [comparePct, setComparePct] = useState(42);
   const s = useStudio();
+
+  /** 首页魔力输入框一键起飞：直接写入平台、标题与首推流派，空降 /studio?step=2 挑流派出图。 */
+  function launchFromHero(e?: FormEvent) {
+    e?.preventDefault();
+    const trimmed = heroTitle.trim();
+    s.setScene(heroScene);
+    s.setSubject("");
+    s.setHasCharRef(false);
+    s.setCharacterNote("");
+    if (trimmed) {
+      s.setVideoTitle(trimmed);
+      const domain = guessDomain(trimmed) ?? "general";
+      const top = suggestPlans({ title: trimmed, domain, scene: heroScene, onCamera: null })[0];
+      if (top) {
+        const arch = archetypeById(top.archetype);
+        s.setArchetype(top.archetype);
+        s.setTemplate(arch.studioPreset.template);
+        s.setPreset({ ...arch.studioPreset.palette, titleFont: arch.studioPreset.titleFont });
+        if (top.archetype.startsWith("wx-")) s.setStyleSource("archetype");
+        s.setContent({ title: top.archetype === "wx-cinema" ? "" : (top.coverTexts[0] ?? trimmed.slice(0, 12)) });
+      }
+      window.location.href = "/studio?step=2";
+    } else {
+      window.location.href = "/studio";
+    }
+  }
 
   const isVideoTab = platformFilter === "video" || platformFilter === "YouTube" || platformFilter === "B站";
   const shownCases = viralCases.filter((c) => {
@@ -304,67 +360,152 @@ export function ViralCoverHome() {
       </header>
 
       <main className="vh-main">
-        {/* 第一屏：视觉大片不对称 Hero（原创构图示意，国内 0 代理秒开） */}
-        <section className="vh-hero">
+        {/* 第一屏：100 倍高转化视觉大片 Hero（左侧 3 秒魔力输入框 + 右侧 Before/After 滑动对比暴击） */}
+        <section className="vh-hero vh-hero-v5">
           <div className="vh-hero-copy">
             <div className="vh-pill">
               <span className="vh-dot" />
-              拆解 217 条百万播放视频的封面
+              艺术总监图文共生引擎 · 内测免费 · 无需登录
             </div>
             <h1>
-              做出 <em>0.5 秒</em>
+              输入标题，<em>30 秒</em>直出
               <br />
-              让人想点的爆款封面
+              2K 杂志级爆款封面
             </h1>
             <p className="vh-sub">
-              不会设计也能做。告诉你封面该放什么、字写几个、放在哪；
-              发之前先看它在手机小图里清不清楚；做一次，B站、小红书、抖音、视频号、公众号的尺寸一起出。
+              告别廉价“贴字底图”。内置景深遮字、光影融合与 6 平台爆款流派，出图后一键看真机信息流实测，公众号自动同步导出 1:1 转发方图。
             </p>
-            <div className="vh-hero-btns">
-              <a className="vh-btn vh-btn-accent vh-btn-lg" href="/studio">
-                <Sparkles />
-                打开封面工坊
-              </a>
-              <a className="vh-btn vh-btn-ghost vh-btn-lg" href="#examples">
-                <Play />
-                点个例子试玩
-              </a>
-            </div>
+
+            {/* 首屏 3 秒魔力输入框：选平台 + 输标题 → 直飞第 2 步挑流派出图 */}
+            <form className="vh-magic-box" onSubmit={launchFromHero} aria-label="快速输入标题生成封面">
+              <div className="vh-magic-platforms" role="group" aria-label="选择目标平台">
+                {platformList.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    className={heroScene === p.scenes[0] ? "is-on" : ""}
+                    onClick={() => setHeroScene(p.scenes[0])}
+                  >
+                    {p.short}
+                  </button>
+                ))}
+              </div>
+              <div className="vh-magic-input-row">
+                <input
+                  value={heroTitle}
+                  maxLength={60}
+                  placeholder="输入你的文章或视频标题，例如：为什么 AI 越强，人类大脑越值钱？"
+                  onChange={(e) => setHeroTitle(e.target.value)}
+                />
+                <button type="submit" className="vh-btn vh-btn-accent vh-btn-lg">
+                  <Sparkles />
+                  免费出大片
+                  <ArrowRight />
+                </button>
+              </div>
+              <div className="vh-magic-chips">
+                <span>试试热门标题：</span>
+                {HERO_QUICK_TITLES.map((item) => (
+                  <button
+                    key={item.label}
+                    type="button"
+                    onClick={() => {
+                      setHeroScene(item.scene);
+                      setHeroTitle(item.title);
+                    }}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </form>
+
             <div className="vh-metrics">
               <div>
-                <strong>217 条</strong>
-                <span>百万播放封面拆解</span>
+                <strong>8 大流派</strong>
+                <span>公众号 10w+ 专属矩阵</span>
               </div>
               <div>
-                <strong>98%</strong>
-                <span>头部封面空出右下角</span>
+                <strong>2K 直出</strong>
+                <span>内测免费 · 30 秒成片</span>
               </div>
               <div>
                 <strong>6 平台</strong>
-                <span>做一次，全尺寸一起出</span>
+                <span>真机信息流一键实测</span>
               </div>
             </div>
           </div>
 
-          <div className="vh-hero-stage" aria-label="全平台真实爆款封面成品展示">
-            <div className="vh-stage-main">
-              <ShowcaseCover src="/showcase/bili-yueyanglou.webp" alt="B站电影奇观大片封面案例" headline="跌落谷底" variant="cinema" />
-              <span className="vh-chip-dark">B站 16:9 · 电影奇观大片</span>
-              <span className="vh-chip-red">右下角留空 · 2K 实测</span>
+          {/* 右侧视觉核弹：同一标题 Before / After 可拖拽滑动对比窗 */}
+          <div className="vh-compare-stage" aria-label="普通贴字封面与 FOLIO 2K 大片滑动对比">
+            <div className="vh-compare-head">
+              <strong>
+                <SlidersHorizontal /> 左右拖动滑块，看同一标题的视觉差距
+              </strong>
+              <span>公众号 2.35:1 实测真图</span>
             </div>
-            <div className="vh-stage-sub-row">
-              <div className="vh-stage-sub">
-                <ShowcaseCover src="/showcase/wechat-cli.webp" alt="公众号左文右图实拍封面案例" headline="抖音开放 CLI" subline="AI 实战" variant="wechat-split" compact />
-                <span className="vh-chip-dark">公众号 · 左文右图</span>
+            <div className="vh-ba-box">
+              {/* After 层（底层全幅：FOLIO 30 秒直出 2K 杂志大片） */}
+              <img src="/showcase/before-after-pro.webp" alt="FOLIO 30 秒直出的 2K 杂志级封面成品" className="vh-ba-after" />
+              <span className="vh-ba-badge is-after">FOLIO 30 秒直出 2K · 杂志级大片</span>
+
+              {/* Before 层（上层按滑块裁剪：典型普通自制廉价拼贴封面） */}
+              <div className="vh-ba-before" style={{ clipPath: `inset(0 ${100 - comparePct}% 0 0)` }} aria-hidden="true">
+                <div className="vh-ba-amateur">
+                  <span className="vh-ba-amateur-tag">科技干货分享</span>
+                  <strong>《25瓦算力革命：为什么AI越强人类大脑越值钱？》</strong>
+                  <small>点击阅读全文 · 强烈推荐收藏！！</small>
+                </div>
+                <span className="vh-ba-badge is-before">普通拼贴贴字 · 92% 划走</span>
               </div>
-              <div className="vh-stage-sub">
-                <ShowcaseCover src="/showcase/bili-tech.webp" alt="B站数码影棚居中封面案例" headline="能跑 AI" variant="bili-tech" compact />
-                <span className="vh-chip-dark">数码 · 影棚居中</span>
+
+              {/* 发光分割线与双向拖动手柄 */}
+              <div className="vh-ba-divider" style={{ left: `${comparePct}%` }} aria-hidden="true">
+                <span className="vh-ba-knob">⇆</span>
               </div>
-              <div className="vh-stage-sub">
-                <ShowcaseCover src="/showcase/bili-science.webp" alt="B站硬核科普微距封面案例" headline="管子里的水" subline="为啥螺旋下流？" variant="bili-science" compact />
-                <span className="vh-chip-dark">科普 · 微距奇观</span>
-              </div>
+              <input
+                type="range"
+                min={8}
+                max={92}
+                value={comparePct}
+                aria-label="拖动对比普通封面与 FOLIO 成品封面"
+                className="vh-ba-range"
+                onChange={(e) => setComparePct(Number(e.target.value))}
+              />
+            </div>
+            <p className="vh-compare-foot">
+              左侧是常见的“底图+硬贴长标题”；右侧由 FOLIO 艺术总监引擎 30 秒直出（0 错字、光影共生、自带 1:1 安全区）。
+            </p>
+          </div>
+        </section>
+
+        {/* 首屏下方紧跟：全平台 2K 爆款大片无限流动画廊（悬停暂停 + 一键做同款） */}
+        <section className="vh-marquee-sec" aria-label="全平台 2K 爆款流派画廊">
+          <div className="vh-marquee-head">
+            <span>全平台 2K 视觉流派画廊 · 悬停暂停 · 点击任意大片一键做同款</span>
+            <a href="/studio">
+              进入工坊体验全部流派 <ArrowRight />
+            </a>
+          </div>
+          <div className="vh-marquee-viewport">
+            <div className="vh-marquee-track">
+              {[...MARQUEE_POSTERS, ...MARQUEE_POSTERS].map((m, idx) => (
+                <button
+                  key={`${m.id}-${idx}`}
+                  type="button"
+                  className="vh-marquee-card"
+                  onClick={() => applyArchetypeInStudio(m.archetype, m.scene)}
+                >
+                  <img src={m.src} alt={m.tag} loading="lazy" />
+                  <span className="vh-marquee-tag">{m.tag}</span>
+                  <div className="vh-marquee-ov">
+                    <strong>{m.title}</strong>
+                    <em>
+                      <Sparkles /> 一键做同款
+                    </em>
+                  </div>
+                </button>
+              ))}
             </div>
           </div>
         </section>

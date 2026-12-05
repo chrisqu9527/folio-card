@@ -28,7 +28,7 @@ import { loadLocalAsset, saveLocalAsset } from "@/lib/studio/local-cache";
 import { defaultContent, templateList, palettes } from "@/lib/studio/defaults";
 import { fontList } from "@/lib/studio/fonts";
 import { platformList, platformOf, scenes } from "@/lib/studio/sizes";
-import { archetypeById, viralArchetypes, type ArchetypeId } from "@/lib/studio/archetypes";
+import { archetypeById, viralArchetypes, wechatArchetypes, type ArchetypeId } from "@/lib/studio/archetypes";
 import { auditCover, type CoverAudit } from "@/lib/studio/audit";
 import { guidedExamples } from "@/lib/studio/cases";
 import { buildBasePrompt, buildDirectCoverPrompt, styleOptions } from "@/lib/studio/prompt";
@@ -107,8 +107,18 @@ const WIZARD_STEPS = [
 /** 每个构图原型对应的「按真爆款版式重做、人物全换掉」的 2K 原创示范图（替代抽象几何线框，一眼看懂成品感）。 */
 function archetypePreviewSrc(archId: ArchetypeId, platformId: string): string {
   switch (archId) {
+    case "wx-cinema":
+      return "/showcase/wechat-cinema.webp";
     case "wx-editorial":
       return "/showcase/wechat-cli.webp";
+    case "wx-shadow":
+      return "/showcase/wechat-shadow.webp";
+    case "wx-compare":
+      return "/showcase/wechat-compare.webp";
+    case "wx-mystery":
+      return "/showcase/wechat-mystery.webp";
+    case "wx-collage":
+      return "/showcase/wechat-collage.webp";
     case "wx-interact":
       return "/showcase/wechat-interact.webp";
     case "wx-polaroid":
@@ -254,6 +264,14 @@ export function CoverStudio() {
 
   useEffect(() => {
     setHydrated(true);
+    try {
+      // 支持首页魔力输入框直飞第 2 步（/studio?step=2）
+      const qStep = new URLSearchParams(window.location.search).get("step");
+      if (qStep === "2") setStep(2);
+      else if (qStep === "3") setStep(3);
+    } catch {
+      // 忽略 URL 解析异常
+    }
     try {
       const saved = JSON.parse(localStorage.getItem("folio-local-gpt") || "{}");
       const staleOpenAI = typeof saved.apiBase === "string" && saved.apiBase.includes("api.openai.com") && !saved.apiKey;
@@ -1217,36 +1235,46 @@ export function CoverStudio() {
                     </label>
                   </div>
 
-                  {platform.id !== "wechat" && (
-                    <details className="studio-fold">
-                      <summary>想看更多？展开「{platform.name}」全部 5 种爆款构图</summary>
-                      <div className="studio-fold-body">
-                        <div className="studio-arch-list" role="radiogroup" aria-label={`${platform.name} 适用构图原型`}>
-                          {viralArchetypes.map((a) => (
-                            <button
-                              key={a.id}
-                              role="radio"
-                              aria-checked={s.archetype === a.id}
-                              className={s.archetype === a.id ? "is-on" : ""}
-                              onClick={() => selectArchetype(a.id)}
-                            >
-                              <div className="studio-arch-mini">
-                                <img src={archetypePreviewSrc(a.id, platform.id)} alt={a.name} className="studio-arch-real-img" loading="lazy" />
+                  <details className="studio-fold">
+                    <summary>
+                      {platform.id === "wechat"
+                        ? `展开「公众号」全部 ${wechatArchetypes.length} 套 10w+ 爆款流派（电影0字大片 / 暗黑景深 / 强对比 / 悬念问号 / 复古拼贴…）`
+                        : `想看更多？展开「${platform.name}」全部 ${viralArchetypes.length} 种爆款构图`}
+                    </summary>
+                    <div className="studio-fold-body">
+                      <div className="studio-arch-list" role="radiogroup" aria-label={`${platform.name} 适用构图原型`}>
+                        {(platform.id === "wechat" ? wechatArchetypes : viralArchetypes).map((a) => (
+                          <button
+                            key={a.id}
+                            role="radio"
+                            aria-checked={s.archetype === a.id}
+                            className={s.archetype === a.id ? "is-on" : ""}
+                            onClick={() => {
+                              selectArchetype(a.id);
+                              if (a.id === "wx-cinema") {
+                                s.setContent({ title: "" });
+                              } else if (s.videoTitle.trim()) {
+                                const nextText = suggestCoverTexts(s.videoTitle.trim(), a.id, s.subject)[0];
+                                if (nextText !== undefined) s.setContent({ title: nextText });
+                              }
+                            }}
+                          >
+                            <div className={`studio-arch-mini${platform.id === "wechat" ? " is-wide" : ""}`}>
+                              <img src={archetypePreviewSrc(a.id, platform.id)} alt={a.name} className="studio-arch-real-img" loading="lazy" />
+                            </div>
+                            <div className="studio-arch-meta">
+                              <div className="studio-arch-row">
+                                <strong>{a.name}</strong>
+                                <em>{a.outlier}</em>
                               </div>
-                              <div className="studio-arch-meta">
-                                <div className="studio-arch-row">
-                                  <strong>{a.name}</strong>
-                                  <em>{a.outlier}</em>
-                                </div>
-                                <span>{a.titlePosLabel} · {a.subjectPosLabel}</span>
-                                <small>适合：{a.bestFor}</small>
-                              </div>
-                            </button>
-                          ))}
-                        </div>
+                              <span>{a.titlePosLabel} · {a.subjectPosLabel}</span>
+                              <small>适合：{a.bestFor}</small>
+                            </div>
+                          </button>
+                        ))}
                       </div>
-                    </details>
-                  )}
+                    </div>
+                  </details>
                 </>
               )}
             </div>

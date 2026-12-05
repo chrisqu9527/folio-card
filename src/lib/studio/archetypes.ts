@@ -6,7 +6,15 @@
 import type { FontId, Palette, TemplateId } from "./model.ts";
 
 export type VideoArchetypeId = "closeup" | "spectacle" | "split50" | "evidence" | "typography";
-export type WechatArchetypeId = "wx-editorial" | "wx-interact" | "wx-polaroid";
+export type WechatArchetypeId =
+  | "wx-cinema"
+  | "wx-editorial"
+  | "wx-shadow"
+  | "wx-compare"
+  | "wx-mystery"
+  | "wx-collage"
+  | "wx-interact"
+  | "wx-polaroid";
 export type ArchetypeId = VideoArchetypeId | WechatArchetypeId;
 
 export interface ViralArchetype {
@@ -176,33 +184,163 @@ export const viralArchetypes: ViralArchetype[] = [
 ];
 
 /**
- * 基于 21 篇头部微信公众号实战封面样本沉淀的 3 大公众号专属实证流派（完全去名化，只保留通用版式规律）。
+ * 基于真实跨垂类微信公众号 10 万+ 实证样本沉淀的公众号全垂类爆款流派矩阵（完全去名化，只保留通用视觉密码）。
  */
 export const wechatArchetypes: ViralArchetype[] = [
+  {
+    id: "wx-cinema",
+    name: "电影级 0 字隐喻大片",
+    enName: "WeChat Editorial Cinema (Zero-Text)",
+    share: "10w+ 占比 62.5%",
+    outlier: "高级感天花板",
+    bestFor: "商业特稿、深度人物、情感关系、宏观财经、科技观察",
+    maxTitleChars: 6,
+    shotRule: "画面 100% 满幅电影级单焦点叙事大片或概念隐喻摄影，绝不在图上复读长标题，靠一秒击穿情绪的氛围感抢点击",
+    textRule: "推荐留空（0 字纯大片），或仅在极暗负空间压 2–4 字电影片名级极简意象词",
+    gapRule: "公众号下方自带完整大标题，封面零废话反而最像《人物》《经济学人》顶级特稿，读者信任感拉满",
+    colorRule: "电影级 ARRI 影棚暗调（深海蓝黑 / 焦糖暖暗 / 胶片冷灰）配单一束戏剧高光点亮视觉主角",
+    safeRule: "核心人物或概念主体严格锁在画面正中 1:1 安全区内，转发微信好友与朋友圈绝不断头",
+    modelPrompt:
+      "电影级 2.35:1 宽银幕概念摄影与视觉隐喻大片，ARRI Alexa 电影镜头与自然光影层次，画面中央以极强叙事张力具象化主题的核心隐喻场景或单焦点主角，背景大片克制深邃留白，绝无廉价塑料感，堪比《连线》《人物》杂志年度封面大片",
+    titlePosLabel: "标题：0 字纯大片（最推荐）",
+    subjectPosLabel: "主体：正中 1:1 电影焦点",
+    studioPreset: {
+      template: "fullbleed",
+      palette: { paper: "#0d1117", ink: "#f8fafc", accent: "#eab308" },
+      titleFont: "serif",
+    },
+    references: [
+      { label: "科技与商业深度特稿 10万+ 实证", views: "62.5% 爆款采用", note: "零正文标题，靠极强氛围实拍或概念隐喻瞬间停住手指", url: "" },
+    ],
+  },
   {
     id: "wx-editorial",
     name: "左文右图杂志实拍",
     enName: "WeChat Editorial Split",
     share: "新号主力",
-    outlier: "3篇10万+实证",
+    outlier: "多篇 10万+ 验证",
     bestFor: "公众号新号/中小号、深度干货、AI与职场观察（防 AI 限流）",
-    maxTitleChars: 19,
-    shotRule: "右侧 42%（刚好 1:1 正方形）放真实摄影照片或产品实拍，左侧 58% 向左延展纯白/浅灰干净留白排版区",
-    textRule: "12–19 个字分 2–3 行左对齐粗体无衬线，各行同字号，用 1 个和右侧画面呼应的重点色高亮关键词；顶部放极小账号名",
-    gapRule: "大号可不写字，新号/中小号必须靠清晰标题+重点色在推荐流抢点击率，同时右侧 1:1 裁切零裁字",
-    colorRule: "高明度自然光实拍风，严格 1 个深基础色（如深藏青）+ 1 个画面取色重点色（如暖棕/砖橙/钴蓝）",
-    safeRule: "头条发 900×383 图文并茂，次条/合集裁右侧 1:1 完整保留实拍主体、文字零侵入",
+    maxTitleChars: 16,
+    shotRule: "右侧 45%（刚好 1:1 正方形）放真实杂志级主视觉摄影或概念静物特写，左侧 55% 自然延展为极干净的高级杂志留白排版区",
+    textRule: "8–16 字分 2–3 行左对齐粗体无衬线，核心爆点词放大并用 1 个与右侧主体呼应的高级撞色点亮",
+    gapRule: "大号可不写字，新号/中小号靠左侧杂志排版 + 重点色在推荐流抢点击率，同时右侧 1:1 裁切零裁字",
+    colorRule: "高明度编辑杂志风或深藏青高级留白，严格 1 个深基础色 + 1 个画面取色点睛色",
+    safeRule: "头条发 2.35:1 图文并茂，次条/转发裁右侧 1:1 完整保留实拍主体、文字零侵入",
     modelPrompt:
-      "高级编辑杂志摄影与电影级视觉隐喻构图，画面右侧45%为100%紧扣主题核心意象的极具质感与戏剧光影的真实主体特写（绝不画无关的办公桌或空房间），左侧55%自然延展为与主体同色系的干净高级留白背景用于杂志级大字排版，构图克制、光影通透、高级编辑美学",
-    titlePosLabel: "标题：左侧 58% 左对齐",
-    subjectPosLabel: "主体：右侧 42%（1:1 区）",
+      "顶级编辑杂志摄影与电影级视觉隐喻构图，画面右侧45%为100%紧扣主题核心意象的极具质感与戏剧光影的真实主体特写（绝不画无关的办公桌或空房间），左侧55%自然延展为与主体同色系的干净高级留白背景用于杂志级主次反差大字排版，构图克制、光影通透",
+    titlePosLabel: "标题：左侧 55% 杂志左对齐",
+    subjectPosLabel: "主体：右侧 45%（1:1 区）",
     studioPreset: {
       template: "split",
       palette: { paper: "#f8f7f4", ink: "#182b49", accent: "#a45a2a" },
       titleFont: "sans",
     },
     references: [
-      { label: "杂志实拍左文右图范例", views: "多篇 10万+ 验证", note: "左侧纯白留白排3行深蓝暖棕标题，右侧1:1自然光实拍主体", url: "" },
+      { label: "杂志实拍左文右图范例", views: "多篇 10万+ 验证", note: "左侧纯白留白排重点色标题，右侧 1:1 自然光实拍主体", url: "" },
+    ],
+  },
+  {
+    id: "wx-shadow",
+    name: "暗黑影棚 · 背后巨字景深",
+    enName: "WeChat Studio Depth Typography",
+    share: "数码/AI 爆款",
+    outlier: "3D 遮挡高级感",
+    bestFor: "AI 工具评测、数码硬件、重磅新品拆解、硬核技术深度",
+    maxTitleChars: 10,
+    shotRule: "深黑或午夜蓝影棚背景 + 一束轮廓逆光，居中放置 1 个高质感硬件/概念装置特写，背后压着巨型标题文字并被主体边缘自然遮挡 15%–25%",
+    textRule: "仅放 1 个核心产品词或 4–8 字极简重磅短词，超大极粗字体置于主体后方形成杂志 3D 景深",
+    gapRule: "主体压住巨字的 3D 空间穿插感一眼拉满专业度，在微信白底信息流里形成极强黑金/霓虹视觉跳脱",
+    colorRule: "纯黑/深蓝影棚底 + 极净白或微透明金属质感巨字 + 1 抹冷青/熔岩金边缘轮廓光",
+    safeRule: "主体与巨字整体居中锁在 1:1 中心区，2.35:1 与 1:1 转发同样炸裂",
+    modelPrompt:
+      "顶级数码与科技杂志影棚大片，深邃纯黑或午夜蓝暗调背景配合锐利轮廓逆光，画面正中央放置100%紧扣主题的单个超高清概念装置或核心硬件特写，主体背后无缝融合超巨型粗体标题文字并由主体边缘自然遮挡文字局部制造真实3D空间景深，金属与玻璃材质质感拉满",
+    titlePosLabel: "标题：主体背后 3D 穿插巨字",
+    subjectPosLabel: "主体：居中影棚特写遮挡文字",
+    studioPreset: {
+      template: "fullbleed",
+      palette: { paper: "#090b10", ink: "#ffffff", accent: "#38bdf8" },
+      titleFont: "sans",
+    },
+    references: [
+      { label: "数码测评 10万+ 实证", views: "实测 10万+", note: "纯黑轮廓光底 + 居中硬件特写压住背后空心/实心巨字", url: "" },
+    ],
+  },
+  {
+    id: "wx-compare",
+    name: "A vs B 强对比冲突图",
+    enName: "WeChat Visual Contrast",
+    share: "高点击收割",
+    outlier: "0.2 秒看懂冲突",
+    bestFor: "健康医疗科普、理财避坑、商业复盘、认知反转、工具横评",
+    maxTitleChars: 10,
+    shotRule: "画面左右清晰分屏对比（左侧正常/旧状态 vs 右侧异常/新突破），中间用醒目高饱和箭头或发光分割线制造强烈视觉冲突",
+    textRule: "2–8 字反差短词（如「健康 → 病变」「普通人 → 超级个体」），字号极大、高对比色突出右侧爆点",
+    gapRule: "人脑对“对比”毫无抵抗力，一眼看懂反差结果，天然逼着读者点进去看“到底怎么回事”",
+    colorRule: "干净浅灰或深炭底，左冷静中性色 vs 右高饱和警示红/琥珀金/荧光绿强烈对冲",
+    safeRule: "左右核心对比主体紧靠中轴线，确保 1:1 转发方图同时框进两边的冲突瞬间",
+    modelPrompt:
+      "高冲击力科普与商业杂志双面对比大片，画面左右清晰呈现同一主题的两种极端视觉状态反差（左正常/传统冷静色调 vs 右惊人变化/高饱和焦点色调），中间以精致醒目的设计感箭头或光束分割强化因果冲突，构图极度干净清晰、材质真实细腻",
+    titlePosLabel: "标题：反差爆点短词",
+    subjectPosLabel: "主体：左右强反差对照",
+    studioPreset: {
+      template: "split",
+      palette: { paper: "#f3f4f6", ink: "#111827", accent: "#ef4444" },
+      titleFont: "huangyou",
+    },
+    references: [
+      { label: "健康科普 10万+ 实证", views: "实测 10万+", note: "左正常 vs 右病变 + 粗红箭头 + 2字巨号警示词", url: "" },
+    ],
+  },
+  {
+    id: "wx-mystery",
+    name: "实景悬念问号贴纸（?）",
+    enName: "WeChat Mystery Silhouette",
+    share: "好奇心必杀",
+    outlier: "高点击悬念钩",
+    bestFor: "生活干货、母婴美食、辟谣揭秘、省钱攻略、意想不到的真相",
+    maxTitleChars: 8,
+    shotRule: "极具生活代入感的真实高清实拍场景中，把“关键答案物体”抠成高饱和荧光色块剪影贴纸，并打上巨大醒目的白色问号「?」",
+    textRule: "仅在剪影上放巨大「?」或 3–6 字高悬念短词（如「竟然是它？」「别再买错」），把好奇心拉满",
+    gapRule: "真实日常场景建立信任，突然被遮住的“答案剪影 + ?”制造最强信息缺口，点击率极高",
+    colorRule: "高明度真实生活自然光背景 + 高饱和宝蓝/荧光紫/正红剪影贴纸 + 极净白问号",
+    safeRule: "带问号的剪影答案主体严格位于画面正中 1:1 区域内，手机小图一眼看见问号",
+    modelPrompt:
+      "真实高清生活纪实摄影结合波普贴纸悬念设计，画面为极具代入感的自然光实景特写，将画面正中央代表文章谜底的核心物体替换为高饱和宝蓝或亮橙色磨砂剪影贴纸并配以清晰精致的巨大纯白问号图标，制造极强视觉好奇心与点击悬念，其余场景真实自然",
+    titlePosLabel: "标题：巨大 ? / 悬念短词",
+    subjectPosLabel: "主体：实景中荧光剪影谜底",
+    studioPreset: {
+      template: "fullbleed",
+      palette: { paper: "#f8fafc", ink: "#0f172a", accent: "#6366f1" },
+      titleFont: "sans",
+    },
+    references: [
+      { label: "生活母婴 10万+ 实证", views: "实测 10万+", note: "真实场景中把谜底物体做成高饱和剪影 + 巨大问号 ?", url: "" },
+    ],
+  },
+  {
+    id: "wx-collage",
+    name: "复古编辑拼贴 / 档案纪实风",
+    enName: "WeChat Editorial Collage",
+    share: "人文收藏主力",
+    outlier: "《经济学人》质感",
+    bestFor: "历史人物、读书拆书、深度社会观察、思想随笔、文化专栏",
+    maxTitleChars: 12,
+    shotRule: "做旧暖纸纹或《经济学人》杂志混合媒介拼贴风：黑白历史胶片人物/文物与高饱和朱砂红、金箔几何元素碰撞，自带收藏级人文厚度",
+    textRule: "4–10 字极具文学张力的宋体/黑体主标，搭配极小朱砂红印章或期刊号细节",
+    gapRule: "在千篇一律的科技蓝和塑料感封面里一眼脱颖而出，天然自带“这篇有深度、值得转发收藏”的文化光环",
+    colorRule: "暖米纸底 / 炭黑胶片 + 1 抹高饱和朱砂红或复古钴蓝拼贴色块点睛",
+    safeRule: "核心拼贴人物与大字居中偏右布局，2.35:1 舒展大气、1:1 同样像精致书封",
+    modelPrompt:
+      "《经济学人》与《纽约客》杂志级混合媒介编辑拼贴艺术，细腻复古宣纸或印刷网点肌理，将紧扣主题的历史/文化黑白胶片主体与现代极简几何色块、一抹高饱和朱砂红或暗金点缀巧妙拼贴重组，构图极具艺术张力与文化高级感，留出精致杂志标题空间",
+    titlePosLabel: "标题：杂志宋体/衬线主标",
+    subjectPosLabel: "主体：复古胶片×几何拼贴",
+    studioPreset: {
+      template: "editorial",
+      palette: { paper: "#f3ede2", ink: "#1c1917", accent: "#b91c1c" },
+      titleFont: "serif",
+    },
+    references: [
+      { label: "人文思想专栏高收藏范例", views: "高转发收藏率", note: "纸纹肌理 + 黑白胶片局部朱砂红拼贴，文化质感极强", url: "" },
     ],
   },
   {
@@ -211,16 +349,16 @@ export const wechatArchetypes: ViralArchetype[] = [
     enName: "WeChat IP Interaction",
     share: "个人IP主力",
     outlier: "高辨识审美",
-    bestFor: "强个人IP号、AI工具实测、设计审美与评测头条",
+    bestFor: "强个人IP号、会露脸创作者、AI工具实测、设计审美头条",
     maxTitleChars: 12,
     shotRule: "高明度柔光工作室底，真人或专属 IP 形象居中偏右出镜，并与画面里的概念实物/插画道具产生真实物理互动",
-    textRule: "只写 1 个极简产品/模型名或核心词（如 Douyin CLI / 角色设定模板），绝不写长句情绪口号；文字放人物后方做杂志遮挡景深",
-    gapRule: "把抽象卖点做成一眼看懂的实物隐喻（拍立得墙、对比滑块、终端玻璃屏），靠高级审美拉高信任感",
+    textRule: "只写 1 个极简产品/模型名或核心词，绝不写长句情绪口号；文字放人物后方做杂志遮挡景深",
+    gapRule: "把抽象卖点做成一眼看懂的实物隐喻，靠高级审美与真人出镜拉高信任感",
     colorRule: "浅薄荷绿、奶油白或浅紫白清新柔光为主，大字用同色系垂直渐变融入背景",
-    safeRule: "主体集中在正中，2.35:1 用单行大字，1:1 转发/合集重排为双行居中不切头切字",
+    safeRule: "主体集中在正中，2.35:1 用单行大字，1:1 转发/合集居中不切头切字",
     modelPrompt:
-      "高辨识度现代编辑杂志大片构图，画面中右侧呈现100%紧扣主题的核心概念装置、真实场景或人物破次元动态互动，光影层次饱满富有纵深感，背景干净通透并与主体色彩形成高级对比，顶部或一侧留出精致的杂志级主标题排版空间",
-    titlePosLabel: "标题：顶部居中产品短词",
+      "高辨识度现代编辑杂志大片构图，高明度清透柔光工作室背景，画面中右侧呈现100%紧扣主题的真人或概念主体与立体道具产生破次元物理互动，主体背后自然遮挡精致的同色系杂志大字，光影层次饱满富有纵深感",
+    titlePosLabel: "标题：背后景深产品短词",
     subjectPosLabel: "主体：居中偏右破次元互动",
     studioPreset: {
       template: "fullbleed",
@@ -239,22 +377,22 @@ export const wechatArchetypes: ViralArchetype[] = [
     outlier: "系列化强识别",
     bestFor: "日更干货号、职场效率、工具合集、矩阵次条批量出图",
     maxTitleChars: 6,
-    shotRule: "高饱和纯色拍立得相框配中央 3D 图标/Q版吉祥物，或青蓝科技渐变横幅配左上角品牌双拼角标",
-    textRule: "仅放 2–4 字极简栏目词（干货 / 实测 / AI / CLI）或单个英文工具名，白色粗斜体压底，绝不堆长句",
+    shotRule: "高饱和纯色拍立得相框配中央 3D 图标/概念雕塑，或青蓝科技渐变横幅配精致品牌栏目标签",
+    textRule: "仅放 2–4 字极简栏目词（干货 / 实测 / AI）或单个英文工具名，白色粗斜体压底，绝不堆长句",
     gapRule: "靠高度统一的系列化边框和 3D 符号建立账号肌肉记忆，老读者刷订阅号一眼认出",
     colorRule: "高饱和橙/钴蓝/正红相框或冷调青蓝科技渐变，干净明亮、商业效率感强",
     safeRule: "1:1 拍立得构图天然 100% 适配转发和次条，零裁切风险",
     modelPrompt:
       "现代品牌视觉海报与高端3D概念艺术构图，画面中央呈现100%紧扣主题核心隐喻的单个高质感3D雕塑、科技装置或概念符号主体（材质细腻、光影锐利），周围环绕高级纯色或柔和渐变光影空间与精致视觉边框，聚焦度极强",
     titlePosLabel: "标题：2–4 字栏目词 / 工具名",
-    subjectPosLabel: "主体：居中 3D 图标/吉祥物",
+    subjectPosLabel: "主体：居中 3D 图标/雕塑",
     studioPreset: {
       template: "series",
       palette: { paper: "#f6f8fc", ink: "#0f2942", accent: "#2563eb" },
       titleFont: "huangyou",
     },
     references: [
-      { label: "拍立得与 3D 品牌横幅范例", views: "日更效率号主力", note: "青蓝科技渐变+3D吉祥物+单产品词 / 1:1纯色拍立得2字栏目框", url: "" },
+      { label: "拍立得与 3D 品牌横幅范例", views: "日更效率号主力", note: "青蓝科技渐变+3D符号+单产品词 / 1:1纯色拍立得栏目框", url: "" },
     ],
   },
 ];

@@ -79,14 +79,16 @@ describe("suggestPlans", () => {
     const plans = suggestPlans({ title: "这部电影太好哭了", domain: "entertainment", scene: "xhs", onCamera: null });
     assert.ok(plans.every((p) => p.generic));
   });
-  it("routes WeChat Official Account to the 3 WeChat-specific archetypes", () => {
+  it("routes WeChat Official Account to domain-matched WeChat archetypes", () => {
     const offCam = suggestPlans({ title: "抖音开放官方 CLI 了，普通人不用写代码也能一键管号", domain: "tech", scene: "wechat", onCamera: false });
     assert.equal(offCam.length, 3);
-    assert.equal(offCam[0].archetype, "wx-editorial");
-    assert.equal(offCam[1].archetype, "wx-polaroid");
-    assert.equal(offCam[2].archetype, "wx-interact");
-    assert.ok(offCam[0].coverTexts.length > 0);
-    assert.ok(offCam[1].coverTexts.includes("CLI"));
+    assert.equal(offCam[0].archetype, "wx-shadow");
+    assert.equal(offCam[1].archetype, "wx-editorial");
+    assert.equal(offCam[2].archetype, "wx-cinema");
+    assert.ok(offCam[0].coverTexts.some((t) => t.includes("CLI")));
+    assert.ok(offCam[1].coverTexts.length > 0);
+    const historyPlans = suggestPlans({ title: "苏轼被贬黄州后的人生转折", domain: "history", scene: "wechat", onCamera: false });
+    assert.equal(historyPlans[0].archetype, "wx-collage");
     const onCam = suggestPlans({ title: "实测 Midjourney Niji V8 依旧插画天花板", domain: "tech", scene: "wechat", onCamera: true });
     assert.equal(onCam[0].archetype, "wx-interact");
     assert.equal(onCam[0].needsFace, true);

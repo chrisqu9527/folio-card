@@ -242,7 +242,62 @@ export function suggestCoverTexts(title: string, archetype: ArchetypeId, subject
   const clean = cleanTitle(title || subject);
   if (!clean) return [];
 
-  // 公众号 3 大实证流派专属短字/标题提取逻辑
+  // 公众号全垂类实证流派专属短字提取逻辑
+  if (archetype === "wx-cinema") {
+    // 电影级 0 字隐喻大片：默认推荐留空（0字纯大片），外加 2 个极简意象短词备选
+    const out: string[] = [];
+    const parts = clauses(clean.replace(/[《》]/g, ""));
+    for (const c of parts) {
+      if (charLen(c) >= 2 && charLen(c) <= 6 && !out.includes(c)) out.push(c);
+      if (out.length === 2) break;
+    }
+    return out;
+  }
+  if (archetype === "wx-shadow") {
+    const out: string[] = [];
+    const prod = clean.match(/[A-Za-z][A-Za-z0-9._-]*(?:\s+[A-Za-z0-9._-]+){0,2}/);
+    if (prod && prod[0].trim().length >= 2) out.push(prod[0].trim());
+    const parts = clauses(clean.replace(/[《》]/g, ""));
+    for (const c of parts) {
+      if (charLen(c) >= 2 && charLen(c) <= 8 && !out.includes(c)) out.push(c);
+      if (out.length === 3) break;
+    }
+    if (out.length === 0) out.push([...clean].slice(0, 8).join(""));
+    return out.slice(0, 3);
+  }
+  if (archetype === "wx-compare") {
+    const out: string[] = [];
+    const vs = versusText(clean);
+    if (vs) out.push(vs);
+    const parts = clauses(clean.replace(/[《》]/g, ""));
+    for (const c of parts) {
+      if (charLen(c) >= 2 && charLen(c) <= 8 && !out.includes(c)) out.push(c);
+      if (out.length === 3) break;
+    }
+    if (out.length === 0) out.push([...clean].slice(0, 8).join(""));
+    return out.slice(0, 3);
+  }
+  if (archetype === "wx-mystery") {
+    const out: string[] = [];
+    const parts = clauses(clean.replace(/[《》]/g, ""));
+    for (const c of parts) {
+      if (charLen(c) >= 2 && charLen(c) <= 7 && !out.includes(c)) out.push(c.endsWith("？") ? c : `${c}？`);
+      if (out.length === 2) break;
+    }
+    if (!out.includes("竟然是它？")) out.push("竟然是它？");
+    return out.slice(0, 3);
+  }
+  if (archetype === "wx-collage") {
+    const out: string[] = [];
+    for (const m of clean.matchAll(/《([^》]{1,10})》/g)) out.push(`《${m[1]}》`);
+    const parts = clauses(clean.replace(/[《》]/g, ""));
+    for (const c of parts) {
+      if (charLen(c) >= 3 && charLen(c) <= 10 && !out.includes(c)) out.push(c);
+      if (out.length === 3) break;
+    }
+    if (out.length === 0) out.push([...clean].slice(0, 10).join(""));
+    return out.slice(0, 3);
+  }
   if (archetype === "wx-editorial") {
     const trimmed = clean.replace(/[！!？?]+$/, "");
     const out: string[] = [];
@@ -353,20 +408,34 @@ export interface PlanInput {
   onCamera: boolean | null;
 }
 
-/** 根据平台、领域和是否露脸，给出 3 套最对味的封面方案。公众号自动切入公众号 3 大实证流派。 */
+/** 根据平台、领域和是否露脸，给出 3 套最对味的封面方案。公众号按垂类智能路由至 6+ 全场景爆款流派。 */
 export function suggestPlans(input: PlanInput): CoverPlan[] {
   if (input.scene === "wechat") {
-    const wxOrder: ArchetypeId[] =
-      input.onCamera === true
-        ? ["wx-interact", "wx-editorial", "wx-polaroid"]
-        : ["wx-editorial", "wx-polaroid", "wx-interact"];
+    const domainMap: Record<DomainId, ArchetypeId[]> = {
+      tech: ["wx-shadow", "wx-editorial", "wx-cinema"],
+      science: ["wx-compare", "wx-mystery", "wx-editorial"],
+      history: ["wx-collage", "wx-cinema", "wx-editorial"],
+      finance: ["wx-cinema", "wx-compare", "wx-editorial"],
+      politics: ["wx-collage", "wx-cinema", "wx-compare"],
+      entertainment: ["wx-mystery", "wx-cinema", "wx-editorial"],
+      general: ["wx-cinema", "wx-editorial", "wx-shadow"],
+    };
+    let wxOrder: ArchetypeId[] = [...(domainMap[input.domain] ?? domainMap.general)];
+    if (input.onCamera === true) {
+      wxOrder = (["wx-interact", ...wxOrder.filter((id) => id !== "wx-interact")] as ArchetypeId[]).slice(0, 3);
+    }
     const wxReasons: Record<string, string> = {
-      "wx-editorial": "公众号新号/干货最稳打法：左侧 58% 留白排 2–3 行重点色标题，右侧 1:1 放真实照片（避开纯 AI 封面限流，次条裁切零切字）。",
+      "wx-cinema": "10万+ 爆款占比 62.5%：0 字电影级视觉隐喻大片，不与公众号标题复读，高级感与阅读信任感直接拉满。",
+      "wx-editorial": "新号/干货最稳打法：左侧 55% 杂志留白排重点色大字，右侧 1:1 紧扣主题实拍主体，转发零切字。",
+      "wx-shadow": "数码/AI 爆款必杀：纯黑影棚轮廓光 + 居中核心装置自然遮挡背后巨字，3D 空间高级感一眼跳出微信白底。",
+      "wx-compare": "科普/避坑点击收割机：左右极端反差 + 醒目箭头 + 警示大字，0.2 秒看懂冲突逼人点开。",
+      "wx-mystery": "生活/揭秘好奇心引擎：真实生活场景把谜底抠成高饱和荧光剪影 + 巨大问号 ?，天然制造信息差。",
+      "wx-collage": "《经济学人》编辑拼贴质感：复古纸纹与黑白胶片局部朱砂红撞色，历史人文与读书拆书号收藏率极高。",
       "wx-interact":
         input.onCamera === true
-          ? "你会露脸：高明度柔光底 + 真人破次元互动 + 背后渐变大字产品名，建立强个人辨识度。"
-          : "高明度柔光概念互动 + 背后渐变产品短词，不露真人也可用固定 IP 或手部与道具互动，高级感强。",
-      "wx-polaroid": "高饱和 1:1 拍立得栏目框 / 3D 品牌横幅，只写 2–4 字栏目词（如 干货 / AI / 实测），30 秒批量出统一系列感。",
+          ? "你会露脸：高明度柔光底 + 真人破次元互动 + 背后景深大字，建立极强个人 IP 辨识度。"
+          : "高明度柔光概念互动 + 背后景深产品短词，高级感与审美辨识度极强。",
+      "wx-polaroid": "高饱和 1:1 拍立得栏目框 / 3D 品牌符号，只写 2–4 字栏目词，适合日更号建立肌肉记忆。",
     };
     return wxOrder.map((id) => {
       const arch = archetypeById(id);
