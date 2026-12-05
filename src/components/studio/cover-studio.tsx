@@ -43,10 +43,9 @@ interface LoadedImage {
 }
 
 const WIZARD_STEPS = [
-  { id: 1, label: "1 · 填标题" },
+  { id: 1, label: "1 · 填内容" },
   { id: 2, label: "2 · 选方案" },
-  { id: 3, label: "3 · 画底图" },
-  { id: 4, label: "4 · 调图导出" },
+  { id: 3, label: "3 · 生成与下载" },
 ] as const;
 
 /** 每个构图原型对应的「按真爆款版式重做、人物全换掉」的 2K 原创示范图（替代抽象几何线框，一眼看懂成品感）。 */
@@ -296,14 +295,10 @@ export function CoverStudio() {
       }),
     [spec.id, s.archetype, useArchetypeNative, activeArchetype, useLibrary, entry, genericStyle, effectiveSubject, s.content.title, s.hasCharRef, s.characterNote],
   );
-  const activePrompt =
-    s.promptTarget === "direct"
-      ? directPrompt
-      : useArchetypeNative
-        ? archetypeBasePrompt
-        : useLibrary
-          ? libPrompt!.prompt
-          : basePrompt.prompt;
+  /** 站内一键生成封面用：内部先出无字底图，再由画布毫秒级精准合成中文大字成品（零错字）。 */
+  const internalBasePrompt = useArchetypeNative ? archetypeBasePrompt : useLibrary ? libPrompt!.prompt : basePrompt.prompt;
+  /** 给用户复制自己出图用：一步直出成品封面指令（包含构图、画风与大字）。 */
+  const copyableCoverPrompt = directPrompt;
   const batchTitles = batch.split(/\r?\n/).map((t) => t.trim()).filter(Boolean);
 
   /** 选中原型时，左侧排字画布自动同步该原型的爆款配色、字体与模板；公众号流派自动切到原味直出。 */
@@ -365,7 +360,7 @@ export function CoverStudio() {
       if (apiKey.trim()) headers.Authorization = `Bearer ${apiKey.trim()}`;
       const payload: Record<string, unknown> = {
         model: apiModel.trim() || "seedream_5.0_lite",
-        prompt: activePrompt,
+        prompt: internalBasePrompt,
         size,
         ratio: spec.sizeLabel,
         n: 1,
@@ -441,8 +436,8 @@ export function CoverStudio() {
         feed.height = fh;
         feed.getContext("2d")!.drawImage(canvasRef.current, 0, 0, fw, fh);
       }
-      // 第 4 步若当前平台有多个尺寸，实时并排渲染全尺寸缩略预览，方便导出前检查裁切。
-      if (step === 4 && platform.scenes.length > 1) {
+      // 第 3 步若当前平台有多个尺寸，实时并排渲染全尺寸缩略预览，方便导出前检查裁切。
+      if (step === 3 && platform.scenes.length > 1) {
         for (const sid of platform.scenes) {
           const el = multiRefs.current[sid];
           if (!el) continue;
@@ -607,9 +602,9 @@ export function CoverStudio() {
                 <input type="checkbox" checked={showSafe} onChange={(e) => setShowSafe(e.target.checked)} />
                 安全区
               </label>
-              {step === 4 && (
+              {step === 3 && !!base && (
                 <>
-                  <button className={`studio-btn${base ? " studio-primary" : ""}`} disabled={!!busy} onClick={() => void run("export", () => exportCover(input, assets))}>
+                  <button className="studio-btn studio-primary" disabled={!!busy} onClick={() => void run("export", () => exportCover(input, assets))}>
                     <Download />
                     {busy === "export" ? "导出中…" : "下载 PNG"}
                   </button>
@@ -632,7 +627,7 @@ export function CoverStudio() {
           {!base && (
             <div className="studio-draft-banner" role="status">
               <strong>排版示意图（非最终成品）</strong>
-              <span>这里只用来确认字的位置和大小；第 3 步放入照片或 AI 底图后，才会合成最终封面。</span>
+              <span>这里只用来确认字的位置和大小；进入「第 3 步」一键生成或拖入图片后，自动合成最终成品封面。</span>
             </div>
           )}
 
@@ -963,233 +958,22 @@ export function CoverStudio() {
 
           {step === 3 && (
             <div className="studio-step-card">
-              <h2>第 3 步 · 确认风格并拿到图片</h2>
-              <p className="studio-note">
-                默认直接按第 2 步选定的「{activeArchetype.name}」原味风格出图；想换水墨/插画等艺术画风再点右侧叠加。画完或拍好图直接 Ctrl+V 粘贴到页面即可。
-              </p>
-
-              <div className="studio-seg" role="tablist" aria-label="画风来源">
-                <button role="tab" aria-selected={s.styleSource === "archetype"} className={s.styleSource === "archetype" ? "is-on" : ""} onClick={() => s.setStyleSource("archetype")}>
-                  <strong>按所选流派（推荐）</strong>
-                  <small>保留「{activeArchetype.name}」原味</small>
-                </button>
-                <button role="tab" aria-selected={s.styleSource === "library"} className={s.styleSource === "library" ? "is-on" : ""} onClick={() => s.setStyleSource("library")}>
-                  <strong>叠加精选画风</strong>
-                  <small>水墨 / 插画 / 海报皮肤</small>
-                </button>
-                <button role="tab" aria-selected={s.styleSource === "generic"} className={s.styleSource === "generic" ? "is-on" : ""} onClick={() => s.setStyleSource("generic")}>
-                  <strong>通用 6 种</strong>
-                  <small>极简 / 复古 / 写实…</small>
-                </button>
+              <h2>
+                {platform.scenes.length > 1
+                  ? `第 3 步 · 生成封面并下载（${platform.scenes.length} 种尺寸）`
+                  : spec.safe
+                    ? "第 3 步 · 生成封面并下载（2.35:1 + 1:1 方图）"
+                    : `第 3 步 · 生成封面并下载（${spec.sizeLabel}）`}
+              </h2>
+              <div className="studio-draft-banner" role="status">
+                <strong>内测免费</strong>
+                <span>本站不保存任何图片，封面生成好后请立即点击下载保存。</span>
               </div>
-
-              {s.styleSource === "archetype" ? (
-                <div className="studio-arch-tips">
-                  <p>
-                    <b>当前锁定风格：</b>
-                    {activeArchetype.name} · {activeArchetype.colorRule}
-                  </p>
-                  {s.archetype === "wx-editorial" && (
-                    <p>
-                      <b>防限流建议：</b>公众号优先直接拖入真实摄影图/产品实拍截图（铺到右侧 1:1 区）；若需要 AI 生成自然光实拍留白底图，直接复制下方提示词即可。
-                    </p>
-                  )}
-                </div>
-              ) : s.styleSource === "library" ? (
-                <>
-                  {!showMoreStyles ? (
-                    <>
-                      <div className="studio-curated-grid" role="listbox" aria-label="6 个精选画风">
-                        {curatedPicks.map((p) => (
-                          <button
-                            key={p.no}
-                            role="option"
-                            aria-selected={p.no === entry?.no}
-                            className={p.no === entry?.no ? "is-on" : ""}
-                            title={`#${p.no} ${p.style} · ${p.title}`}
-                            onClick={() => s.setLibraryNo(p.no)}
-                          >
-                            <img src={p.covers[0]} alt={p.title} loading="eager" decoding="async" />
-                            <span>
-                              #{p.no} · {shortStyleLabel(p.style, p.title)}
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-                      <button className="studio-btn" onClick={() => setShowMoreStyles(true)}>
-                        展开搜索全部 {libraryImages.length} 条画风
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <LibraryPicker template={s.template} platform={platform.id} selectedNo={entry?.no ?? null} onSelect={(no) => s.setLibraryNo(no)} />
-                      <button className="studio-btn" onClick={() => setShowMoreStyles(false)}>
-                        收起为 6 个精选
-                      </button>
-                    </>
-                  )}
-                </>
-              ) : (
-                <div className="studio-chips" role="radiogroup" aria-label="通用画风">
-                  {styleOptions.map((o) => (
-                    <button key={o.id} role="radio" aria-checked={s.style === o.id} className={s.style === o.id ? "is-on" : ""} onClick={() => s.setStyle(o.id)}>
-                      {o.name}
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              <div className="studio-seg studio-seg-2" role="radiogroup" aria-label="出图方式">
-                <button role="radio" aria-checked={s.promptTarget === "base"} className={s.promptTarget === "base" ? "is-on" : ""} onClick={() => s.setPromptTarget("base")}>
-                  <strong>画无字底图（推荐）</strong>
-                  <small>
-                    {platform.scenes.length > 1
-                      ? `粘回来代码排字，一次出 ${platform.scenes.length} 种尺寸`
-                      : spec.safe
-                        ? "粘回来代码排字，自动出头条大图 + 1:1 方图"
-                        : `粘回来代码排字，导出高清 ${spec.sizeLabel} 成品`}
-                  </small>
-                </button>
-                <button role="radio" aria-checked={s.promptTarget === "direct"} className={s.promptTarget === "direct" ? "is-on" : ""} onClick={() => s.setPromptTarget("direct")}>
-                  <strong>GPT 直接带字出图</strong>
-                  <small>当前只出 {spec.sizeLabel} 一张图</small>
-                </button>
-              </div>
-
-              <div className="studio-field">
-                <span>素材上传（底图 / 角色图 / Logo，全部可选）</span>
-                <div className="studio-asset-grid">
-                  {/* 1. 封面底图 */}
-                  <div className={`studio-asset-slot ${base ? "is-filled" : ""}`}>
-                    <label
-                      className="studio-asset-pick"
-                      onDragOver={(e) => e.preventDefault()}
-                      onDrop={(e) => {
-                        e.preventDefault();
-                        void onBaseFile(e.dataTransfer.files?.[0]);
-                      }}
-                    >
-                      <input type="file" accept="image/*" onChange={(e) => void onBaseFile(e.target.files?.[0])} />
-                      {base ? (
-                        <img src={base.img.src} alt="封面底图" />
-                      ) : (
-                        <div className="studio-asset-empty">
-                          <ImagePlus />
-                          <span>点选 / 拖入 / Ctrl+V</span>
-                        </div>
-                      )}
-                    </label>
-                    <div className="studio-asset-foot">
-                      <strong>封面底图</strong>
-                      {base ? (
-                        <button
-                          type="button"
-                          className="studio-asset-clear"
-                          onClick={() => {
-                            setBase(null);
-                            void saveLocalAsset("base", null);
-                          }}
-                        >
-                          移除
-                        </button>
-                      ) : (
-                        <small>实时铺入画布</small>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* 2. 角色参考图 / 真人照 */}
-                  <div className={`studio-asset-slot ${charRef ? "is-filled" : ""}`}>
-                    <label
-                      className="studio-asset-pick"
-                      onDragOver={(e) => e.preventDefault()}
-                      onDrop={(e) => {
-                        e.preventDefault();
-                        void onCharRefFile(e.dataTransfer.files?.[0]);
-                      }}
-                    >
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={(e) => {
-                          void onCharRefFile(e.target.files?.[0]);
-                          e.target.value = "";
-                        }}
-                      />
-                      {charRef ? (
-                        <img src={charRef.src} alt="角色参考图" />
-                      ) : (
-                        <div className="studio-asset-empty">
-                          <Upload />
-                          <span>上传角色图 / 自拍</span>
-                        </div>
-                      )}
-                    </label>
-                    <div className="studio-asset-foot">
-                      <strong>角色参考图</strong>
-                      {charRef ? (
-                        <button
-                          type="button"
-                          className="studio-asset-clear"
-                          onClick={() => {
-                            setCharRef(null);
-                            void saveLocalAsset("charRef", null);
-                            s.setHasCharRef(false);
-                          }}
-                        >
-                          移除
-                        </button>
-                      ) : (
-                        <small>发 AI 时锁定脸</small>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* 3. 品牌 Logo / 账号头像 */}
-                  <div className={`studio-asset-slot ${s.preset.logo ? "is-filled" : ""}`}>
-                    <label className="studio-asset-pick">
-                      <input type="file" accept="image/*" onChange={(e) => void onLogoFile(e)} />
-                      {s.preset.logo ? (
-                        <img src={s.preset.logo} alt="品牌 Logo" className="is-contain" />
-                      ) : (
-                        <div className="studio-asset-empty">
-                          <Upload />
-                          <span>上传 Logo / 头像</span>
-                        </div>
-                      )}
-                    </label>
-                    <div className="studio-asset-foot">
-                      <strong>品牌 Logo</strong>
-                      {s.preset.logo ? (
-                        <button type="button" className="studio-asset-clear" onClick={() => s.setPreset({ logo: undefined })}>
-                          移除
-                        </button>
-                      ) : (
-                        <small>自动印到画布上</small>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <label className="studio-toggle">
-                <input type="checkbox" checked={s.hasCharRef} onChange={(e) => s.setHasCharRef(e.target.checked)} />
-                {s.onCamera === true ? "提示词锁定人物一致性（发给 AI 时连同上方角色照一并上传）" : "我有角色参考图（在提示词里加入人物锁定指令）"}
-              </label>
-              {s.hasCharRef && (
-                <input
-                  className="studio-inline-input"
-                  value={s.characterNote}
-                  placeholder="可选：补充角色穿着或神态（如：戴黑框眼镜，穿深色夹克）"
-                  maxLength={100}
-                  onChange={(e) => s.setCharacterNote(e.target.value)}
-                />
-              )}
 
               {!effectiveSubject ? (
                 <div className="studio-empty-prompt">
                   <p className="studio-note">
-                    <strong>还没有填视频标题。</strong>请先回第 1 步填标题，再生成出图提示词。
+                    <strong>还没有填标题。</strong>请先回第 1 步填写标题，再生成封面。
                   </p>
                   <button className="studio-btn studio-primary" onClick={() => setStep(1)}>
                     <ArrowLeft />
@@ -1197,136 +981,339 @@ export function CoverStudio() {
                   </button>
                 </div>
               ) : (
-                <div className="studio-prompt">
-                  <pre tabIndex={0}>{activePrompt}</pre>
-                  <div className="studio-prompt-foot">
-                    <small>纯净视觉指令（单张 {spec.sizeLabel}，无多余杂质）</small>
+                <>
+                  {/* 方式一：直接一键出图（内测免费） */}
+                  <div className="studio-choice-card">
+                    <div className="studio-choice-head">
+                      <strong>方式一 · 直接一键出图</strong>
+                      <span className="studio-choice-badge">内测免费</span>
+                    </div>
+                    <p className="studio-note">点一下直接生成完整成品封面（含构图与清晰大字）；手头已有现成照片也可以直接上传或 Ctrl+V 粘贴合成。</p>
                     <div className="studio-row">
-                      {useLibrary && (
-                        <button className="studio-btn" onClick={() => void downloadReference()}>
-                          <ImageDown />
-                          参考图
+                      <button className="studio-btn studio-primary" disabled={genBusy} onClick={() => void runLocalGenerate()}>
+                        <Sparkles />
+                        {genBusy ? "正在生成成品封面…" : "一键生成封面"}
+                      </button>
+                      <label className="studio-btn studio-file">
+                        <ImagePlus />
+                        上传本地照片
+                        <input type="file" accept="image/*" onChange={(e) => void onBaseFile(e.target.files?.[0])} />
+                      </label>
+                    </div>
+                    {genError && <p className="studio-note is-warn">{genError}</p>}
+                    {genUrl && <p className="studio-note">成品封面已生成到左侧画布，请立即点击下方按钮下载保存！</p>}
+                  </div>
+
+                  {/* 成品下载区（生成或上传照片后立即高亮） */}
+                  {base && (
+                    <div className="studio-export-box">
+                      <button className="studio-btn studio-primary" disabled={!!busy} onClick={() => void run("export", () => exportCover(input, assets))}>
+                        <Download />
+                        {busy === "export" ? "正在导出…" : spec.safe ? "立即下载：头条大图 + 1:1 方图" : `立即下载 ${spec.sizeLabel} 成品封面 PNG`}
+                      </button>
+                      {platform.scenes.length > 1 && (
+                        <button className="studio-btn" disabled={!!busy} onClick={() => void run("bundle", () => exportPlatformBundle(input, assets, transformFor))}>
+                          <Layers />
+                          {busy === "bundle" ? "正在重排打包…" : `一键下载 ${platform.name} 全部 ${platform.scenes.length} 种尺寸（${platform.scenes.map((id) => scenes[id].sizeLabel).join(" + ")} ZIP）`}
                         </button>
                       )}
-                      <button className="studio-btn studio-primary" onClick={() => void promptCopy.copy(activePrompt)}>
-                        {promptCopy.copied ? <Check /> : <Copy />}
-                        {promptCopy.copied ? "已复制" : "复制提示词"}
-                      </button>
+                      <p className="studio-note">内测免费，本站不保存图片，请立即下载。</p>
+                    </div>
+                  )}
+
+                  {/* 方式二：复制提示词自己去出成品封面 */}
+                  <div className="studio-choice-card">
+                    <div className="studio-choice-head">
+                      <strong>方式二 · 复制提示词自己出图</strong>
+                      <span className="studio-choice-badge is-sub">一步直出成品</span>
+                    </div>
+                    <div className="studio-prompt">
+                      <pre tabIndex={0}>{copyableCoverPrompt}</pre>
+                      <div className="studio-prompt-foot">
+                        <small>包含构图、画风与大字，复制到任意生图工具一次出成品</small>
+                        <div className="studio-row">
+                          {useLibrary && (
+                            <button className="studio-btn" onClick={() => void downloadReference()}>
+                              <ImageDown />
+                              参考图
+                            </button>
+                          )}
+                          <button className="studio-btn studio-primary" onClick={() => void promptCopy.copy(copyableCoverPrompt)}>
+                            {promptCopy.copied ? <Check /> : <Copy />}
+                            {promptCopy.copied ? "已复制" : "复制提示词"}
+                          </button>
+                        </div>
+                      </div>
                     </div>
                   </div>
-                </div>
+                </>
               )}
 
-              <div className="studio-export-box">
-                <button className="studio-btn studio-primary" disabled={genBusy || !effectiveSubject} onClick={() => void runLocalGenerate()}>
-                  <Sparkles />
-                  {genBusy ? "正在生成封面…" : "生成封面"}
-                </button>
-                {genError && <p className="studio-note is-warn">{genError}</p>}
-                {genUrl && <p className="studio-note">封面底图已铺入左侧画布，点「下一步」即可微调和下载。</p>}
-              </div>
-            </div>
-          )}
-
-          {step === 4 && (
-            <div className="studio-step-card">
-              <h2>
-                {platform.scenes.length > 1
-                  ? `第 4 步 · 微调与 ${platform.scenes.length} 种尺寸导出`
-                  : spec.safe
-                    ? "第 4 步 · 微调与导出（2.35:1 + 1:1 方图）"
-                    : `第 4 步 · 微调与导出（${spec.sizeLabel}）`}
-              </h2>
-              <p className="studio-note">
-                {platform.scenes.length > 1
-                  ? `确认左侧 200px 红绿灯体检全绿后，可下载当前 PNG，或一键打包本平台全部 ${platform.scenes.length} 种尺寸。`
-                  : spec.safe
-                    ? "确认左侧 200px 手机小图清晰后，一键下载头条大图与 1:1 转发方图。"
-                    : `确认左侧 200px 红绿灯体检全绿后，直接下载高清 ${spec.sizeLabel} 封面。`}
-              </p>
-
-              {base && (
-                <div className="studio-sliders">
-                  {platform.scenes.length > 1 && (
-                    <p className="studio-note">
-                      正在调整 <strong>{spec.sizeLabel}</strong>，只影响这一个尺寸；其他尺寸在下方预览里点一下再调。
-                    </p>
-                  )}
-                  <label>
-                    放大 <input type="range" min={1} max={2.5} step={0.01} value={transform.scale} onChange={(e) => setTransform({ ...transform, scale: +e.target.value })} />
-                  </label>
-                  <label>
-                    左右 <input type="range" min={-1} max={1} step={0.01} value={transform.offsetX} onChange={(e) => setTransform({ ...transform, offsetX: +e.target.value })} />
-                  </label>
-                  <label>
-                    上下 <input type="range" min={-1} max={1} step={0.01} value={transform.offsetY} onChange={(e) => setTransform({ ...transform, offsetY: +e.target.value })} />
-                  </label>
-                  <div className="studio-row">
-                    {platform.scenes.length > 1 && (
-                      <button className="studio-btn" onClick={applyTransformToAll} title="把当前尺寸的缩放和位置套到本平台全部尺寸">
-                        <Layers />
-                        套用到全部尺寸
-                      </button>
-                    )}
-                    <button className="studio-btn" onClick={() => s.setPreset({ accent: dominantColor(base.img) })}>
-                      <Pipette />
-                      提取底图主色
-                    </button>
-                    <button
-                      className="studio-btn"
-                      onClick={() => {
-                        setBase(null);
-                        void saveLocalAsset("base", null);
-                      }}
-                    >
-                      <Trash2 />
-                      移除底图
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {platform.scenes.length > 1 && (
-                <div className="studio-multi-preview" aria-label="全尺寸导出前并排预览">
-                  <p className="studio-note">
-                    <strong>导出前全尺寸预览：</strong>点击任意尺寸可切到左侧单独调整位置与缩放，确认不切脸后再打包。
-                  </p>
-                  <div className="studio-multi-grid">
-                    {platform.scenes.map((sid) => {
-                      const sc = scenes[sid];
-                      return (
-                        <button key={sid} className={spec.id === sid ? "is-on" : ""} onClick={() => s.setScene(sid)}>
-                          <canvas
-                            ref={(el) => {
-                              multiRefs.current[sid] = el;
-                            }}
-                            style={{ aspectRatio: `${sc.width} / ${sc.height}` }}
-                          />
-                          <span>{sc.sizeLabel}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              <div className="studio-export-box">
-                <button className="studio-btn studio-primary" disabled={!!busy} onClick={() => void run("export", () => exportCover(input, assets))}>
-                  <Download />
-                  {busy === "export" ? "正在导出…" : spec.safe ? "下载头条图 + 1:1 方图" : `下载当前 ${spec.sizeLabel} PNG`}
-                </button>
-                {platform.scenes.length > 1 && (
-                  <button className="studio-btn" disabled={!!busy} onClick={() => void run("bundle", () => exportPlatformBundle(input, assets, transformFor))}>
-                    <Layers />
-                    {busy === "bundle" ? "正在重排打包…" : `一键导出 ${platform.name} 全尺寸（${platform.scenes.map((id) => scenes[id].sizeLabel).join(" + ")} ZIP）`}
-                  </button>
-                )}
-                <p className="studio-note">本站不保存图片，做好请及时下载。</p>
-              </div>
-
-              <details className="studio-fold" open>
-                <summary>高级：版式模板 / 我的号品牌预设 / 批量出图</summary>
+              {/* 折叠 1：画风切换 + 角色参考图 / Logo（按需展开，不干扰极简主流程） */}
+              <details className="studio-fold">
+                <summary>换画风 / 上传角色参考图与品牌 Logo（可选）</summary>
                 <div className="studio-fold-body">
+                  <div className="studio-seg" role="tablist" aria-label="画风来源">
+                    <button role="tab" aria-selected={s.styleSource === "archetype"} className={s.styleSource === "archetype" ? "is-on" : ""} onClick={() => s.setStyleSource("archetype")}>
+                      <strong>按所选流派（推荐）</strong>
+                      <small>保留「{activeArchetype.name}」原味</small>
+                    </button>
+                    <button role="tab" aria-selected={s.styleSource === "library"} className={s.styleSource === "library" ? "is-on" : ""} onClick={() => s.setStyleSource("library")}>
+                      <strong>叠加精选画风</strong>
+                      <small>水墨 / 插画 / 海报皮肤</small>
+                    </button>
+                    <button role="tab" aria-selected={s.styleSource === "generic"} className={s.styleSource === "generic" ? "is-on" : ""} onClick={() => s.setStyleSource("generic")}>
+                      <strong>通用 6 种</strong>
+                      <small>极简 / 复古 / 写实…</small>
+                    </button>
+                  </div>
+
+                  {s.styleSource === "library" ? (
+                    !showMoreStyles ? (
+                      <>
+                        <div className="studio-curated-grid" role="listbox" aria-label="6 个精选画风">
+                          {curatedPicks.map((p) => (
+                            <button
+                              key={p.no}
+                              role="option"
+                              aria-selected={p.no === entry?.no}
+                              className={p.no === entry?.no ? "is-on" : ""}
+                              title={`#${p.no} ${p.style} · ${p.title}`}
+                              onClick={() => s.setLibraryNo(p.no)}
+                            >
+                              <img src={p.covers[0]} alt={p.title} loading="lazy" decoding="async" />
+                              <span>
+                                #{p.no} · {shortStyleLabel(p.style, p.title)}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                        <button className="studio-btn" onClick={() => setShowMoreStyles(true)}>
+                          展开搜索全部 {libraryImages.length} 条画风
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <LibraryPicker template={s.template} platform={platform.id} selectedNo={entry?.no ?? null} onSelect={(no) => s.setLibraryNo(no)} />
+                        <button className="studio-btn" onClick={() => setShowMoreStyles(false)}>
+                          收起为 6 个精选
+                        </button>
+                      </>
+                    )
+                  ) : s.styleSource === "generic" ? (
+                    <div className="studio-chips" role="radiogroup" aria-label="通用画风">
+                      {styleOptions.map((o) => (
+                        <button key={o.id} role="radio" aria-checked={s.style === o.id} className={s.style === o.id ? "is-on" : ""} onClick={() => s.setStyle(o.id)}>
+                          {o.name}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+
+                  <div className="studio-asset-grid">
+                    <div className={`studio-asset-slot ${base ? "is-filled" : ""}`}>
+                      <label
+                        className="studio-asset-pick"
+                        onDragOver={(e) => e.preventDefault()}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          void onBaseFile(e.dataTransfer.files?.[0]);
+                        }}
+                      >
+                        <input type="file" accept="image/*" onChange={(e) => void onBaseFile(e.target.files?.[0])} />
+                        {base ? (
+                          <img src={base.img.src} alt="封面底图" />
+                        ) : (
+                          <div className="studio-asset-empty">
+                            <ImagePlus />
+                            <span>点选 / 拖入 / Ctrl+V</span>
+                          </div>
+                        )}
+                      </label>
+                      <div className="studio-asset-foot">
+                        <strong>封面底图</strong>
+                        {base ? (
+                          <button
+                            type="button"
+                            className="studio-asset-clear"
+                            onClick={() => {
+                              setBase(null);
+                              void saveLocalAsset("base", null);
+                            }}
+                          >
+                            移除
+                          </button>
+                        ) : (
+                          <small>拖入合成成品</small>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className={`studio-asset-slot ${charRef ? "is-filled" : ""}`}>
+                      <label
+                        className="studio-asset-pick"
+                        onDragOver={(e) => e.preventDefault()}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          void onCharRefFile(e.dataTransfer.files?.[0]);
+                        }}
+                      >
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={(e) => {
+                            void onCharRefFile(e.target.files?.[0]);
+                            e.target.value = "";
+                          }}
+                        />
+                        {charRef ? (
+                          <img src={charRef.src} alt="角色参考图" />
+                        ) : (
+                          <div className="studio-asset-empty">
+                            <Upload />
+                            <span>上传角色图 / 自拍</span>
+                          </div>
+                        )}
+                      </label>
+                      <div className="studio-asset-foot">
+                        <strong>角色参考图</strong>
+                        {charRef ? (
+                          <button
+                            type="button"
+                            className="studio-asset-clear"
+                            onClick={() => {
+                              setCharRef(null);
+                              void saveLocalAsset("charRef", null);
+                              s.setHasCharRef(false);
+                            }}
+                          >
+                            移除
+                          </button>
+                        ) : (
+                          <small>出图时锁定脸</small>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className={`studio-asset-slot ${s.preset.logo ? "is-filled" : ""}`}>
+                      <label className="studio-asset-pick">
+                        <input type="file" accept="image/*" onChange={(e) => void onLogoFile(e)} />
+                        {s.preset.logo ? (
+                          <img src={s.preset.logo} alt="品牌 Logo" className="is-contain" />
+                        ) : (
+                          <div className="studio-asset-empty">
+                            <Upload />
+                            <span>上传 Logo / 头像</span>
+                          </div>
+                        )}
+                      </label>
+                      <div className="studio-asset-foot">
+                        <strong>品牌 Logo</strong>
+                        {s.preset.logo ? (
+                          <button type="button" className="studio-asset-clear" onClick={() => s.setPreset({ logo: undefined })}>
+                            移除
+                          </button>
+                        ) : (
+                          <small>自动印到画布</small>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <label className="studio-toggle">
+                    <input type="checkbox" checked={s.hasCharRef} onChange={(e) => s.setHasCharRef(e.target.checked)} />
+                    人物一致性锁定（保持角色照五官与神态）
+                  </label>
+                  {s.hasCharRef && (
+                    <input
+                      className="studio-inline-input"
+                      value={s.characterNote}
+                      placeholder="可选：补充角色穿着或神态（如：戴黑框眼镜，穿深色夹克）"
+                      maxLength={100}
+                      onChange={(e) => s.setCharacterNote(e.target.value)}
+                    />
+                  )}
+                </div>
+              </details>
+
+              {/* 折叠 2：画面微调 / 多尺寸预览 / 配色与批量导出 */}
+              <details className="studio-fold">
+                <summary>微调画面位置 / 配色字体 / 批量导出（可选）</summary>
+                <div className="studio-fold-body">
+                  {base && (
+                    <div className="studio-sliders">
+                      {platform.scenes.length > 1 && (
+                        <p className="studio-note">
+                          正在调整 <strong>{spec.sizeLabel}</strong>，只影响这一个尺寸；其他尺寸可在下方点选切换。
+                        </p>
+                      )}
+                      <label>
+                        放大 <input type="range" min={1} max={2.5} step={0.01} value={transform.scale} onChange={(e) => setTransform({ ...transform, scale: +e.target.value })} />
+                      </label>
+                      <label>
+                        左右 <input type="range" min={-1} max={1} step={0.01} value={transform.offsetX} onChange={(e) => setTransform({ ...transform, offsetX: +e.target.value })} />
+                      </label>
+                      <label>
+                        上下 <input type="range" min={-1} max={1} step={0.01} value={transform.offsetY} onChange={(e) => setTransform({ ...transform, offsetY: +e.target.value })} />
+                      </label>
+                      <div className="studio-row">
+                        {platform.scenes.length > 1 && (
+                          <button className="studio-btn" onClick={applyTransformToAll} title="把当前尺寸的缩放和位置套到本平台全部尺寸">
+                            <Layers />
+                            套用到全部尺寸
+                          </button>
+                        )}
+                        <button className="studio-btn" onClick={() => s.setPreset({ accent: dominantColor(base.img) })}>
+                          <Pipette />
+                          提取底图主色
+                        </button>
+                        <button
+                          className="studio-btn"
+                          onClick={() => {
+                            setBase(null);
+                            void saveLocalAsset("base", null);
+                          }}
+                        >
+                          <Trash2 />
+                          移除底图
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {platform.scenes.length > 1 && (
+                    <div className="studio-multi-preview" aria-label="全尺寸导出前并排预览">
+                      <p className="studio-note">
+                        <strong>导出前全尺寸预览：</strong>点击任意尺寸可切到左侧单独调整位置与缩放。
+                      </p>
+                      <div className="studio-multi-grid">
+                        {platform.scenes.map((sid) => {
+                          const sc = scenes[sid];
+                          return (
+                            <button
+                              key={sid}
+                              type="button"
+                              className={`studio-multi-item${spec.id === sid ? " is-on" : ""}`}
+                              onClick={() => s.setScene(sid)}
+                            >
+                              <div className="studio-multi-thumb" style={{ aspectRatio: `${sc.width} / ${sc.height}` }}>
+                                <canvas
+                                  ref={(el) => {
+                                    multiRefs.current[sid] = el;
+                                  }}
+                                  aria-label={`${sc.name} 预览`}
+                                />
+                              </div>
+                              <span>
+                                {sc.sizeLabel} · {sc.width}×{sc.height}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
                   <div className="studio-chips">
                     {templateList.map((t) => (
                       <button
@@ -1402,14 +1389,14 @@ export function CoverStudio() {
             </div>
           )}
 
-          {/* 底部向导翻页条 */}
+          {/* 底部向导翻页条（极简 3 步） */}
           <div className="studio-wizard-foot">
             <button className="studio-btn" disabled={step === 1} onClick={() => setStep((step - 1) as StepId)}>
               <ArrowLeft />
               上一步
             </button>
-            <span className="studio-step-indicator">{step} / 4</span>
-            {step < 4 ? (
+            <span className="studio-step-indicator">{step} / 3</span>
+            {step < 3 ? (
               <button
                 className="studio-btn studio-primary"
                 onClick={() => {
@@ -1419,7 +1406,6 @@ export function CoverStudio() {
                       selectArchetype(topPlan.archetype);
                       if (topPlan.coverTexts[0]) s.setContent({ title: topPlan.coverTexts[0] });
                     }
-                    // 若用户未手动填写栏目，自动与所选领域对齐，避免残留不相关的旧标签
                     if (!s.content.tag.trim() || domains.some((d) => d.label === s.content.tag.trim())) {
                       s.setContent({ tag: domainMeta.label });
                     }
@@ -1431,13 +1417,13 @@ export function CoverStudio() {
                   ? platform.scenes.length > 1
                     ? `查看「${platform.name}」排版方案（${platform.scenes.length} 种尺寸）`
                     : `查看「${platform.name}」${spec.sizeLabel} 排版方案`
-                  : "下一步"}
+                  : "去生成封面"}
                 <ArrowRight />
               </button>
             ) : (
-              <button className="studio-btn studio-primary" disabled={!!busy} onClick={() => void run("export", () => exportCover(input, assets))}>
+              <button className="studio-btn studio-primary" disabled={!!busy || !base} onClick={() => void run("export", () => exportCover(input, assets))}>
                 <Download />
-                下载成品
+                {base ? "立即下载封面" : "请先生成封面"}
               </button>
             )}
           </div>
