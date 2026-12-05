@@ -53,7 +53,7 @@ const WIZARD_STEPS = [
 function archetypePreviewSrc(archId: ArchetypeId, platformId: string): string {
   switch (archId) {
     case "wx-editorial":
-      return "/showcase/wechat-douyin-cli.webp";
+      return "/showcase/wechat-cli.webp";
     case "wx-interact":
       return "/showcase/wechat-interact.webp";
     case "wx-polaroid":
